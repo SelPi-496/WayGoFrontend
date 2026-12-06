@@ -159,6 +159,18 @@
                 android:text="@string/save_changes"
                 android:textSize="13sp"
                 app:cornerRadius="14dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnResetSeed"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:text="Khôi phục 66 bản ghi mẫu (Reset Demo)"
+                android:textColor="@color/waygo_blue"
+                android:textSize="12sp"
+                app:cornerRadius="14dp"
+                app:strokeColor="@color/waygo_blue" />
         </LinearLayout>
 
         <LinearLayout

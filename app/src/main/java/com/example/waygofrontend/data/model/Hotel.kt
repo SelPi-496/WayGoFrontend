@@ -1,7 +1,8 @@
 package com.example.waygofrontend.data.model
 
 data class Hotel(
-    val id: Int,
+    val id: String,
+    val destinationId: String = "",
     val name: String,
     val area: String,
     val rating: String,
@@ -10,5 +11,6 @@ data class Hotel(
     val oldPrice: Long,
     val badge: String,
     val amenity: String,
-    val imageUrl: String? = null
+    val imageUrl: String? = null,
+    val syncedAt: Long = 0
 )

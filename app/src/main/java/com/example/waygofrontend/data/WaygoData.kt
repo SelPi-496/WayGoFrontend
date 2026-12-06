@@ -282,4 +282,53 @@ object WaygoData {
         }
         return builder.append('đ').toString()
     }
+
+    @DrawableRes
+    fun destinationImageRes(id: String?): Int = when (id) {
+        "danang", "phuquoc", "nhatrang" -> R.drawable.bg_photo_beach
+        "hoian", "hue" -> R.drawable.bg_photo_sunset
+        "halong", "sapa" -> R.drawable.bg_photo_teal
+        "dalat" -> R.drawable.bg_photo_indigo
+        else -> R.drawable.bg_photo_beach
+    }
+
+    @DrawableRes
+    fun hotelImageRes(id: String?, index: Int = 0): Int {
+        val images = listOf(
+            R.drawable.bg_photo_beach,
+            R.drawable.bg_photo_sunset,
+            R.drawable.bg_photo_indigo
+        )
+        val numericSuffix = id?.filter { it.isDigit() }?.toIntOrNull()
+        val resolvedIndex = if (numericSuffix != null && numericSuffix > 0) {
+            (numericSuffix - 1) % images.size
+        } else {
+            index.coerceAtLeast(0) % images.size
+        }
+        return images[resolvedIndex]
+    }
+
+    @ColorRes
+    fun activityDotColor(index: Int): Int {
+        val colors = listOf(
+            R.color.cat_orange,
+            R.color.cat_blue,
+            R.color.cat_cyan,
+            R.color.cat_violet,
+            R.color.cat_amber,
+            R.color.waygo_success
+        )
+        return colors[index.coerceAtLeast(0) % colors.size]
+    }
+
+    @DrawableRes
+    fun serviceImageRes(category: String?, index: Int): Int {
+        val images = listOf(
+            R.drawable.bg_photo_beach,
+            R.drawable.bg_photo_sunset,
+            R.drawable.bg_photo_teal,
+            R.drawable.bg_photo_indigo
+        )
+        return images[index.coerceAtLeast(0) % images.size]
+    }
 }

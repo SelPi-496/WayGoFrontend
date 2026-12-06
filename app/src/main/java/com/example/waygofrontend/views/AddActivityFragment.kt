@@ -34,6 +34,17 @@ class AddActivityFragment : Fragment() {
         binding.etCost.setText(getString(R.string.activity_cost_hint))
         binding.etPlace.setText(getString(R.string.activity_location_hint))
 
+        binding.cardSmartHint.setOnClickListener {
+            parentFragmentManager.setFragmentResult(
+                REQUEST_KEY,
+                bundleOf(
+                    KEY_DAY to (arguments?.getInt(ARG_DAY) ?: 1),
+                    KEY_GENERATE_AI to true
+                )
+            )
+            findNavController().navigateUp()
+        }
+
         binding.btnAdd.setOnClickListener {
             val title = binding.etName.text?.toString()?.trim().orEmpty()
             if (title.isEmpty()) {
@@ -66,6 +77,7 @@ class AddActivityFragment : Fragment() {
         const val KEY_COST = "activity_cost"
         const val KEY_PLACE = "activity_place"
         const val KEY_DAY = "activity_day"
+        const val KEY_GENERATE_AI = "generate_ai"
         const val ARG_DAY = "day"
     }
 }

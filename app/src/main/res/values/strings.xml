@@ -218,7 +218,7 @@
     <string name="special_wish">Điều bạn đặc biệt mong muốn</string>
     <string name="note_default">Muốn nơi có biển đẹp, đồ ăn ngon và không quá đông đúc.</string>
     <string name="ask_ai">Để Gemini tìm điểm đến</string>
-    <string name="advisor_demo">Bản demo giao diện · Kết quả AI đang được mô phỏng</string>
+    <string name="advisor_demo">Được phân tích &amp; tư vấn trực tiếp bởi Google Gemini AI</string>
     <string name="ai_loading_title">Gemini đang tìm kiếm...</string>
     <string name="ai_loading_note">Đang cân nhắc thời tiết, ngân sách và “mood” của bạn để tìm những nơi phù hợp nhất.</string>
     <string name="ai_analyzed">ĐÃ PHÂN TÍCH XONG</string>

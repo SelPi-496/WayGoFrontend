@@ -4,18 +4,19 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.waygofrontend.R
+import com.example.waygofrontend.data.WaygoData
 import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.databinding.FragmentDestinationsBinding
 import com.example.waygofrontend.databinding.ItemDestinationLargeBinding
-import com.example.waygofrontend.ui.viewmodel.DestinationsViewModel
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.viewmodel.DestinationsViewModel
+import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 
 class DestinationsFragment : Fragment() {
@@ -40,18 +41,23 @@ class DestinationsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
+        binding.chipGroupFilters.setOnCheckedStateChangeListener { group, _ ->
+            val chip = group.findViewById<Chip>(group.checkedChipId)
+            val label = chip?.text?.toString() ?: getString(R.string.filter_all)
+            viewModel.filterByTag(
+                label,
+                getString(R.string.filter_all),
+                getString(R.string.filter_beach),
+                getString(R.string.filter_culture),
+                getString(R.string.filter_nature)
+            )
+        }
         observeViewModel()
     }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
-                if (state.isLoading) {
-                    // Could show loading indicator
-                }
-                if (state.error != null) {
-                    // Could show error
-                }
                 render(state.destinations)
             }
         }
@@ -64,8 +70,7 @@ class DestinationsFragment : Fragment() {
         val inflater = layoutInflater
         destinations.forEach { destination ->
             val item = ItemDestinationLargeBinding.inflate(inflater, container, false)
-            val resId = com.example.waygofrontend.R.drawable.bg_photo_beach
-            item.photo.setBackgroundResource(resId)
+            item.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
             item.tvName.text = destination.name
             item.tvPlace.text = destination.place
             item.tvTag.text = destination.topLabel
