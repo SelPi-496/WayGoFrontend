@@ -19,12 +19,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.example.waygofrontend.MainActivity
 import com.example.waygofrontend.R
+import com.example.waygofrontend.data.WaygoData
+import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.databinding.FragmentExploreBinding
 import com.example.waygofrontend.databinding.ItemCategoryBinding
 import com.example.waygofrontend.databinding.ItemDestinationCardBinding
-import com.example.waygofrontend.ui.viewmodel.ExploreViewModel
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.viewmodel.ExploreViewModel
 import kotlinx.coroutines.launch
 
 class ExploreFragment : Fragment() {
@@ -33,7 +35,10 @@ class ExploreFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: ExploreViewModel by viewModels {
-        ViewModelFactory { ExploreViewModel(AppContainer.getRepository()) }
+        ViewModelFactory {
+            val repo = AppContainer.getRepository()
+            ExploreViewModel(repo, repo)
+        }
     }
 
     override fun onCreateView(
@@ -49,6 +54,7 @@ class ExploreFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         highlightTitle()
+        renderCategories()
         setupActions()
         setupSearch()
         observeViewModel()
@@ -57,23 +63,35 @@ class ExploreFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         updateThemeIcon()
+        viewModel.loadDestinations()
     }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
+                val fullName = state.userName.ifBlank { getString(R.string.user_short) }
+                val parts = fullName.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
+                binding.tvExploreUserName.text = if (parts.size >= 2) {
+                    "${parts[parts.size - 2]} ${parts.last()}"
+                } else {
+                    fullName
+                }
+                binding.tvExploreAvatar.text = when {
+                    parts.isEmpty() -> "WG"
+                    parts.size == 1 -> parts.first().take(2).uppercase()
+                    else -> "${parts.first().first()}${parts.last().first()}".uppercase()
+                }
                 binding.tvTrendingTitle.text = if (state.searchQuery.isEmpty()) {
                     getString(R.string.trending_title)
                 } else {
-                    getString(R.string.search_results_title, state.destinations.size)
+                    getString(R.string.search_results_title)
                 }
                 binding.tvTrendingSubtitle.text = if (state.searchQuery.isEmpty()) {
                     getString(R.string.trending_subtitle)
                 } else {
-                    ""
+                    getString(R.string.destinations_found, state.destinations.size)
                 }
-                renderCategories()
-                renderDestinations(state.destinations)
+                renderDestinations(state.destinations, state.savedDestinationIds)
             }
         }
         viewModel.loadDestinations()
@@ -108,8 +126,7 @@ class ExploreFragment : Fragment() {
         val container = binding.categoryContainer
         container.removeAllViews()
         val inflater = layoutInflater
-        // Categories are static, keep using mock for now until API is ready
-        com.example.waygofrontend.data.WaygoData.categories.forEach { category ->
+        WaygoData.categories.forEach { category ->
             val item = ItemCategoryBinding.inflate(inflater, container, false)
             item.label.text = category.label
             item.icon.setImageResource(category.iconRes)
@@ -126,34 +143,19 @@ class ExploreFragment : Fragment() {
         }
     }
 
-    private fun renderDestinations(items: List<com.example.waygofrontend.data.model.Destination>) {
+    private fun renderDestinations(items: List<Destination>, savedIds: Set<String>) {
         val container = binding.destinationContainer
         container.removeAllViews()
         val inflater = layoutInflater
         items.forEach { destination ->
             val item = ItemDestinationCardBinding.inflate(inflater, container, false)
-            // Use imageUrl if available, otherwise fallback to drawable
-            val resId = when {
-                destination.imageUrl != null -> 0
-                else -> com.example.waygofrontend.R.drawable.bg_photo_beach
-            }
-            if (resId != 0) {
-                item.photo.setBackgroundResource(resId)
-            }
+            item.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
             item.tvName.text = destination.name
             item.tvPlace.text = destination.place
             item.tvPriceLabel.text = getString(R.string.price_from) + " " + destination.price
             item.tvRating.text = "\u2605 " + destination.rating
-            setupFavorite(item)
-            item.root.setOnClickListener { openDetail(destination) }
-            container.addView(item.root)
-        }
-    }
 
-    private fun setupFavorite(item: ItemDestinationCardBinding) {
-        var filled = false
-        item.btnFavorite.setOnClickListener {
-            filled = !filled
+            val filled = savedIds.contains(destination.id)
             item.btnFavorite.setImageResource(
                 if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart
             )
@@ -161,10 +163,15 @@ class ExploreFragment : Fragment() {
                 requireContext(),
                 if (filled) R.color.waygo_coral else R.color.waygo_text_primary
             )
+            item.btnFavorite.setOnClickListener {
+                viewModel.toggleFavorite(destination.id)
+            }
+            item.root.setOnClickListener { openDetail(destination) }
+            container.addView(item.root)
         }
     }
 
-    private fun openDetail(destination: com.example.waygofrontend.data.model.Destination) {
+    private fun openDetail(destination: Destination) {
         val args = Bundle().apply { putString(ARG_DESTINATION, destination.id) }
         findNavController().navigate(R.id.action_explore_to_detail, args)
     }

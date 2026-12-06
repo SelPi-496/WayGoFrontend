@@ -27,4 +27,7 @@ interface BookingDao {
 
     @Delete
     suspend fun delete(booking: Booking)
+
+    @Query("DELETE FROM bookings WHERE id = :id")
+    suspend fun deleteById(id: String)
 }

@@ -1,18 +1,9 @@
 package com.example.waygofrontend.data.model
 
 import androidx.room.Entity
-import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 
-@Entity(
-    tableName = "bookings",
-    foreignKeys = [ForeignKey(
-        entity = Trip::class,
-        parentColumns = ["id"],
-        childColumns = ["tripId"],
-        onDelete = ForeignKey.CASCADE
-    )]
-)
+@Entity(tableName = "bookings")
 data class Booking(
     @PrimaryKey val id: String,
     val firebaseId: String? = null,

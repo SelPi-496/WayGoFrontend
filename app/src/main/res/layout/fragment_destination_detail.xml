@@ -116,6 +116,7 @@
                     android:paddingBottom="24dp">
 
                     <TextView
+                        android:id="@+id/tvTopLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_badge_coral"
@@ -189,6 +190,7 @@
                         android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/tvStatRating"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-medium"
@@ -197,6 +199,7 @@
                             android:textSize="13sp" />
 
                         <TextView
+                            android:id="@+id/tvStatReviews"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
@@ -247,6 +250,7 @@
                         android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/tvStatTicket"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-medium"
@@ -274,6 +278,7 @@
                     android:textSize="17sp" />
 
                 <TextView
+                    android:id="@+id/tvAboutBody"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -378,9 +383,13 @@
                         android:textSize="17sp" />
 
                     <TextView
+                        android:id="@+id/tvSeeReviews"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:fontFamily="sans-serif-medium"
+                        android:padding="6dp"
                         android:text="@string/see_reviews"
                         android:textColor="@color/waygo_blue"
                         android:textSize="12sp" />
@@ -413,6 +422,7 @@
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tvReviewAuthor"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="sans-serif-medium"
@@ -421,6 +431,7 @@
                                 android:textSize="12sp" />
 
                             <TextView
+                                android:id="@+id/tvReviewTime"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
@@ -430,6 +441,7 @@
                         </LinearLayout>
 
                         <TextView
+                            android:id="@+id/tvReviewRating"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-medium"
@@ -439,6 +451,7 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/tvReviewBody"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"

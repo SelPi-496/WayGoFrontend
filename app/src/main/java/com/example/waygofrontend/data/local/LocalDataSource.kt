@@ -54,6 +54,7 @@ class LocalDataSource(
     suspend fun insertTrips(trips: List<Trip>) = tripDao.insertAll(trips)
     suspend fun updateTrip(trip: Trip) = tripDao.update(trip)
     suspend fun deleteTrip(trip: Trip) = tripDao.delete(trip)
+    suspend fun deleteTripById(id: String) = tripDao.deleteById(id)
     suspend fun deleteTripsByUser(userId: String) = tripDao.deleteByUser(userId)
 
     // Users
@@ -67,6 +68,7 @@ class LocalDataSource(
     fun getBookingsByTrip(tripId: String): Flow<List<Booking>> = bookingDao.getByTrip(tripId)
     suspend fun insertBooking(booking: Booking) = bookingDao.insert(booking)
     suspend fun insertBookings(bookings: List<Booking>) = bookingDao.insertAll(bookings)
+    suspend fun deleteBookingById(id: String) = bookingDao.deleteById(id)
 
     // Sync Status
     suspend fun getSyncStatus(tableName: String, recordId: String): SyncStatus? =

@@ -10,6 +10,9 @@ data class User(
     val email: String,
     val displayName: String? = null,
     val photoUrl: String? = null,
+    val phone: String? = null,
+    val savedDestinationIds: List<String> = emptyList(),
+    val savedHotelIds: List<String> = emptyList(),
     val syncedAt: Long = 0,
     val createdAt: Long = System.currentTimeMillis()
 )

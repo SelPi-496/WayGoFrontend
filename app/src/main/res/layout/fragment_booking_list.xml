@@ -142,6 +142,32 @@
         </HorizontalScrollView>
 
         <LinearLayout
+            android:id="@+id/myBookingsSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="18dp"
+            android:layout_marginEnd="20dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="Đơn đặt chỗ của bạn (Chạm để Thanh toán / Hủy)"
+                android:textColor="@color/waygo_text_primary"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/myBookingsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"

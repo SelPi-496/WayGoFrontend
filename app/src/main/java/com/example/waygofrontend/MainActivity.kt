@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavOptions
@@ -21,6 +22,8 @@ import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.NavigationUI
 import com.example.waygofrontend.databinding.ActivityMainBinding
 import com.example.waygofrontend.di.AppContainer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -29,6 +32,7 @@ class MainActivity : AppCompatActivity() {
 
     private var hasTrips = false
     private var selectedDestinationId: String? = null
+    private var selectedTripId: String? = "trip_01"
     private val lockBadges = mutableListOf<View>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +40,7 @@ class MainActivity : AppCompatActivity() {
         AppContainer.init(this)
         hasTrips = savedInstanceState?.getBoolean(KEY_HAS_TRIPS) ?: false
         selectedDestinationId = savedInstanceState?.getString(KEY_SELECTED_DESTINATION)
+        selectedTripId = savedInstanceState?.getString(KEY_SELECTED_TRIP) ?: "trip_01"
 
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -72,15 +77,42 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupLockBadges()
+        syncInitialData()
 
         onBackPressedDispatcher.addCallback(this) {
             if (!navController.navigateUp()) finish()
         }
     }
 
-    fun onTripCreated(destinationId: String) {
+    private fun syncInitialData() {
+        lifecycleScope.launch {
+            val repo = AppContainer.getRepository()
+            repo.refreshDestinations()
+            val tripsResponse = repo.refreshTrips(repo.currentUserId())
+            val trips = if (tripsResponse.success && !tripsResponse.data.isNullOrEmpty()) {
+                tripsResponse.data
+            } else {
+                repo.getTrips().first()
+            }
+            if (trips.isNotEmpty()) {
+                hasTrips = true
+                if (selectedDestinationId == null) {
+                    selectedDestinationId = trips.first().destinationId
+                }
+                if (selectedTripId == null || trips.none { it.id == selectedTripId }) {
+                    selectedTripId = trips.first().id
+                }
+                updateLockBadges()
+            }
+        }
+    }
+
+    fun onTripCreated(destinationId: String, tripId: String? = null) {
         hasTrips = true
         selectedDestinationId = destinationId
+        if (tripId != null) {
+            selectedTripId = tripId
+        }
         updateLockBadges()
         val options = NavOptions.Builder()
             .setPopUpTo(navController.graph.findStartDestination().id, false, true)
@@ -90,7 +122,23 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.menu.findItem(R.id.tripsFragment)?.isChecked = true
     }
 
+    fun onTripAdded(destinationId: String, tripId: String? = null) {
+        hasTrips = true
+        selectedDestinationId = destinationId
+        if (tripId != null) {
+            selectedTripId = tripId
+        }
+        updateLockBadges()
+    }
+
+    fun setSelectedTrip(destinationId: String?, tripId: String?) {
+        if (destinationId != null) selectedDestinationId = destinationId
+        if (tripId != null) selectedTripId = tripId
+    }
+
     fun selectedDestinationId(): String? = selectedDestinationId
+
+    fun selectedTripId(): String? = selectedTripId
 
     private fun setupLockBadges() {
         val size = resources.getDimensionPixelSize(R.dimen.lock_badge_size)
@@ -137,12 +185,14 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean(KEY_HAS_TRIPS, hasTrips)
         outState.putString(KEY_SELECTED_DESTINATION, selectedDestinationId)
+        outState.putString(KEY_SELECTED_TRIP, selectedTripId)
         super.onSaveInstanceState(outState)
     }
 
     private companion object {
         const val KEY_HAS_TRIPS = "has_trips"
         const val KEY_SELECTED_DESTINATION = "selected_destination"
+        const val KEY_SELECTED_TRIP = "selected_trip"
 
         val topLevelDestinations = setOf(
             R.id.exploreFragment,
