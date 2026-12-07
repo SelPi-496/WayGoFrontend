@@ -64,7 +64,8 @@ class ProfileFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
-                state.user?.let { user ->
+                val user = state.user
+                if (user != null) {
                     val fullName = user.displayName?.takeIf { it.isNotBlank() }
                         ?: getString(R.string.profile_full_name)
                     binding.tvFullName.text = fullName

@@ -22,6 +22,8 @@ import com.example.waygofrontend.data.model.Review
 import com.example.waygofrontend.databinding.FragmentDestinationDetailBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.DateTimePickerHelper
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.DestinationDetailViewModel
 import kotlinx.coroutines.launch
 
@@ -60,6 +62,7 @@ class DestinationDetailFragment : Fragment() {
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
         binding.btnShare.setOnClickListener { shareDestination() }
         binding.tvOpenMap.setOnClickListener { findNavController().navigate(R.id.action_detail_to_map) }
+        binding.cardLocationMap.setOnClickListener { findNavController().navigate(R.id.action_detail_to_map) }
         binding.tvSeeReviews.setOnClickListener { showReviewsDialog() }
 
         binding.btnFavorite.setOnClickListener {
@@ -74,20 +77,27 @@ class DestinationDetailFragment : Fragment() {
                 Toast.makeText(requireContext(), R.string.added_to_itinerary, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            viewModel.addToItinerary(dest) { created ->
-                if (created != null) {
-                    (requireActivity() as? MainActivity)?.onTripAdded(dest.id, created.id)
-                    Toast.makeText(
-                        requireContext(),
-                        "Đã thêm ${dest.name} vào lịch trình",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    Toast.makeText(
-                        requireContext(),
-                        "Không thể tạo lịch trình, vui lòng kiểm tra kết nối",
-                        Toast.LENGTH_SHORT
-                    ).show()
+            DateTimePickerHelper.showDateRangePicker(
+                fragmentManager = parentFragmentManager,
+                title = "Chọn ngày đi ${dest.name}",
+                allowPastDates = false,
+                tag = "dest_add_trip_dates"
+            ) { _, _, range, days ->
+                viewModel.addToItinerary(dest, range, days) { created ->
+                    if (created != null) {
+                        (requireActivity() as? MainActivity)?.onTripAdded(dest.id, created.id)
+                        Toast.makeText(
+                            requireContext(),
+                            "Đã thêm ${dest.name} ($range) vào lịch trình",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            requireContext(),
+                            "Không thể tạo lịch trình, vui lòng kiểm tra kết nối",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -108,13 +118,15 @@ class DestinationDetailFragment : Fragment() {
     }
 
     private fun bindDestination(destination: Destination) {
-        binding.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
+        binding.photo.loadWaygoPhoto(destination.imageUrl, WaygoData.destinationImageRes(destination.id))
         binding.tvName.text = destination.name
         binding.tvLocation.text = getString(R.string.destination_location, destination.place)
         binding.tvTopLabel.text = destination.topLabel
         binding.tvStatRating.text = "\u2605 ${destination.rating}"
         binding.tvStatTicket.text = destination.price
         binding.tvAboutBody.text = "${destination.place}. ${destination.reason}."
+        binding.tvLocationPinName.text = "Trung tâm ${destination.name}"
+        binding.tvLocationPinDesc.text = destination.place
     }
 
     private fun bindReviews(reviews: List<Review>) {

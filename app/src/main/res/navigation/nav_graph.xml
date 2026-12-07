@@ -122,4 +122,14 @@
         android:id="@+id/profileDetailFragment"
         android:name="com.example.waygofrontend.views.ProfileDetailFragment"
         android:label="Profile detail" />
+
+    <fragment
+        android:id="@+id/adminFragment"
+        android:name="com.example.waygofrontend.views.AdminFragment"
+        android:label="Admin" />
+
+    <fragment
+        android:id="@+id/authFragment"
+        android:name="com.example.waygofrontend.views.AuthFragment"
+        android:label="Auth" />
 </navigation>

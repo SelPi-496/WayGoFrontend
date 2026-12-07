@@ -43,6 +43,7 @@ class LocalDataSource(
     fun getDestinations(): Flow<List<Destination>> = destinationDao.getAll()
     fun getDestinationById(id: String): Flow<Destination?> = destinationDao.getById(id)
     suspend fun insertDestinations(destinations: List<Destination>) = destinationDao.insertAll(destinations)
+    suspend fun replaceDestinations(destinations: List<Destination>) = destinationDao.replaceAll(destinations)
     suspend fun insertDestination(destination: Destination) = destinationDao.insert(destination)
     suspend fun deleteAllDestinations() = destinationDao.deleteAll()
 
@@ -52,10 +53,13 @@ class LocalDataSource(
     fun getTripById(id: String): Flow<Trip?> = tripDao.getById(id)
     suspend fun insertTrip(trip: Trip) = tripDao.insert(trip)
     suspend fun insertTrips(trips: List<Trip>) = tripDao.insertAll(trips)
+    suspend fun replaceTripsForUser(userId: String, trips: List<Trip>) = tripDao.replaceForUser(userId, trips)
+    suspend fun replaceAllTrips(trips: List<Trip>) = tripDao.replaceAll(trips)
     suspend fun updateTrip(trip: Trip) = tripDao.update(trip)
     suspend fun deleteTrip(trip: Trip) = tripDao.delete(trip)
     suspend fun deleteTripById(id: String) = tripDao.deleteById(id)
     suspend fun deleteTripsByUser(userId: String) = tripDao.deleteByUser(userId)
+    suspend fun deleteAllTrips() = tripDao.deleteAll()
 
     // Users
     fun getUserById(id: String): Flow<User?> = userDao.getById(id)
@@ -68,7 +72,11 @@ class LocalDataSource(
     fun getBookingsByTrip(tripId: String): Flow<List<Booking>> = bookingDao.getByTrip(tripId)
     suspend fun insertBooking(booking: Booking) = bookingDao.insert(booking)
     suspend fun insertBookings(bookings: List<Booking>) = bookingDao.insertAll(bookings)
+    suspend fun replaceBookingsForTrip(tripId: String, bookings: List<Booking>) = bookingDao.replaceForTrip(tripId, bookings)
+    suspend fun replaceAllBookings(bookings: List<Booking>) = bookingDao.replaceAll(bookings)
     suspend fun deleteBookingById(id: String) = bookingDao.deleteById(id)
+    suspend fun deleteBookingsByTrip(tripId: String) = bookingDao.deleteByTrip(tripId)
+    suspend fun deleteAllBookings() = bookingDao.deleteAll()
 
     // Sync Status
     suspend fun getSyncStatus(tableName: String, recordId: String): SyncStatus? =

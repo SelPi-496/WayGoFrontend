@@ -29,7 +29,7 @@ import com.example.waygofrontend.data.model.User
         Booking::class,
         SyncStatus::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

@@ -14,5 +14,6 @@ data class User(
     val savedDestinationIds: List<String> = emptyList(),
     val savedHotelIds: List<String> = emptyList(),
     val syncedAt: Long = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val role: String = "user"
 )

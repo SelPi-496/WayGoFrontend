@@ -8,11 +8,21 @@
     android:orientation="horizontal"
     android:padding="12dp">
 
-    <View
-        android:id="@+id/photo"
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="96dp"
         android:layout_height="80dp"
-        android:background="@drawable/bg_photo_beach" />
+        app:cardCornerRadius="12dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
+
+        <ImageView
+            android:id="@+id/photo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_photo_beach"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+    </com.google.android.material.card.MaterialCardView>
 
     <LinearLayout
         android:layout_width="0dp"

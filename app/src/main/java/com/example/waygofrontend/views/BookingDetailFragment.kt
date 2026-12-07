@@ -15,10 +15,14 @@ import com.example.waygofrontend.R
 import com.example.waygofrontend.data.WaygoData
 import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.data.model.Hotel
+import com.example.waygofrontend.data.model.Trip
 import com.example.waygofrontend.databinding.FragmentBookingDetailBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.DateTimePickerHelper
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.BookingDetailViewModel
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
 class BookingDetailFragment : Fragment() {
@@ -29,12 +33,17 @@ class BookingDetailFragment : Fragment() {
     private val viewModel: BookingDetailViewModel by viewModels {
         ViewModelFactory {
             val repo = AppContainer.getRepository()
-            BookingDetailViewModel(repo, repo, repo)
+            BookingDetailViewModel(repo, repo, repo, repo)
         }
     }
 
     private var currentHotel: Hotel? = null
     private var currentDestination: Destination? = null
+    private var currentTrip: Trip? = null
+    private var customStartMillis: Long? = null
+    private var customEndMillis: Long? = null
+    private var checkInTime: String = "14:00"
+    private var checkOutTime: String = "12:00"
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -50,6 +59,7 @@ class BookingDetailFragment : Fragment() {
 
         val destId = arguments?.getString(ExploreFragment.ARG_DESTINATION)
         val hotelId = arguments?.getString(ARG_HOTEL_ID)
+        val tripId = arguments?.getString(ARG_TRIP_ID) ?: (requireActivity() as? MainActivity)?.selectedTripId()
 
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
         binding.btnFavorite.setOnClickListener {
@@ -58,14 +68,26 @@ class BookingDetailFragment : Fragment() {
             }
         }
 
+        binding.boxCheckIn.setOnClickListener { showDateTimeOptions(isCheckIn = true) }
+        binding.boxCheckOut.setOnClickListener { showDateTimeOptions(isCheckIn = false) }
+
         binding.btnBookNow.setOnClickListener {
             val hotel = currentHotel ?: return@setOnClickListener
             val destName = currentDestination?.name ?: hotel.destinationId
-            val total = hotel.price * 3
-            val tripId = (requireActivity() as? MainActivity)?.selectedTripId() ?: "trip_01"
+            val nights = resolvedNights()
+            val total = hotel.price * nights
+            val resolvedTripId = currentTrip?.id ?: tripId ?: "trip_01"
+            val detailLabel = when {
+                customStartMillis != null && customEndMillis != null ->
+                    "${DateTimePickerHelper.formatShortRange(customStartMillis!!, customEndMillis!!)} · $nights đêm · Nhận $checkInTime"
+                currentTrip != null ->
+                    "${currentTrip!!.range} · $nights đêm · Nhận $checkInTime"
+                else ->
+                    "$nights đêm · Nhận $checkInTime"
+            }
 
             binding.btnBookNow.isEnabled = false
-            viewModel.createHotelBooking(tripId, hotel, total) { created ->
+            viewModel.createHotelBooking(resolvedTripId, hotel, nights, total, detailLabel) { created ->
                 _binding?.btnBookNow?.isEnabled = true
                 if (created != null) {
                     binding.normalContainer.visibility = View.GONE
@@ -87,21 +109,34 @@ class BookingDetailFragment : Fragment() {
         binding.btnDone.setOnClickListener { findNavController().navigateUp() }
 
         observeViewModel()
-        viewModel.loadHotelDetail(hotelId, destId)
+        viewModel.loadHotelDetail(hotelId, destId, tripId)
     }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
                 state.destination?.let { currentDestination = it }
+                currentTrip = state.selectedTrip
                 state.selectedHotel?.let { hotel ->
                     currentHotel = hotel
-                    val total = hotel.price * 3
-                    binding.photo.setBackgroundResource(WaygoData.hotelImageRes(hotel.id))
-                    binding.tvDestination.text = currentDestination?.name ?: hotel.destinationId
+                    val trip = state.selectedTrip
+                    val destName = currentDestination?.name ?: hotel.destinationId
+
+                    binding.photo.loadWaygoPhoto(hotel.imageUrl, WaygoData.hotelImageRes(hotel.id))
+                    binding.tvDestination.text = destName
                     binding.tvHotelName.text = hotel.name
                     binding.tvRating.text = "\u2605 ${hotel.rating}  ·  ${getString(R.string.reviews_count, hotel.reviews)}"
-                    binding.tvTotal.text = WaygoData.formatPrice(total)
+
+                    renderBookingDateAndTotal()
+
+                    if (trip != null) {
+                        val tripNights = WaygoData.nightsForTrip(trip.days)
+                        binding.tvTripBanner.visibility = View.VISIBLE
+                        binding.tvTripBanner.text =
+                            "Kế hoạch: $destName · ${trip.range} ($tripNights đêm)"
+                    } else {
+                        binding.tvTripBanner.visibility = View.GONE
+                    }
 
                     val favorite = state.savedHotelIds.contains(hotel.id)
                     binding.btnFavorite.setImageResource(
@@ -116,6 +151,90 @@ class BookingDetailFragment : Fragment() {
         }
     }
 
+    private fun resolvedNights(): Int {
+        val s = customStartMillis
+        val e = customEndMillis
+        return if (s != null && e != null) {
+            DateTimePickerHelper.computeNights(s, e)
+        } else {
+            WaygoData.nightsForTrip(currentTrip?.days)
+        }
+    }
+
+    private fun renderBookingDateAndTotal() {
+        val nights = resolvedNights()
+        binding.tvTotalNightsLabel.text = "Tổng $nights đêm"
+        currentHotel?.let { hotel ->
+            binding.tvTotal.text = WaygoData.formatPrice(hotel.price * nights)
+        }
+
+        val s = customStartMillis
+        val e = customEndMillis
+        when {
+            s != null && e != null -> {
+                binding.tvCheckInValue.text = "${DateTimePickerHelper.formatShortDate(s)} · $checkInTime"
+                binding.tvCheckOutValue.text = "${DateTimePickerHelper.formatShortDate(e)} · $checkOutTime"
+            }
+            currentTrip != null -> {
+                val (rawStart, rawEnd) = WaygoData.checkInOutFromRange(currentTrip!!.range)
+                val baseStart = rawStart.substringBefore("·").trim()
+                val baseEnd = rawEnd.substringBefore("·").trim()
+                binding.tvCheckInValue.text = "$baseStart · $checkInTime"
+                binding.tvCheckOutValue.text = "$baseEnd · $checkOutTime"
+            }
+            else -> {
+                val (defStart, defEnd) = DateTimePickerHelper.defaultTripDates()
+                binding.tvCheckInValue.text = "${DateTimePickerHelper.formatShortDate(defStart)} · $checkInTime"
+                binding.tvCheckOutValue.text = "${DateTimePickerHelper.formatShortDate(defEnd)} · $checkOutTime"
+            }
+        }
+    }
+
+    private fun showDateTimeOptions(isCheckIn: Boolean) {
+        val timeOption = if (isCheckIn) {
+            "Đổi giờ nhận phòng ($checkInTime)"
+        } else {
+            "Đổi giờ trả phòng ($checkOutTime)"
+        }
+        val items = arrayOf("Chọn ngày nhận – trả phòng", timeOption)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Tùy chỉnh nhận / trả phòng")
+            .setItems(items) { _, which ->
+                if (which == 0) {
+                    DateTimePickerHelper.showDateRangePicker(
+                        fragmentManager = parentFragmentManager,
+                        title = "Chọn ngày nhận & trả phòng",
+                        initialStartMillis = customStartMillis,
+                        initialEndMillis = customEndMillis,
+                        allowPastDates = false,
+                        tag = "hotel_date_range"
+                    ) { start, end, _, _ ->
+                        customStartMillis = start
+                        customEndMillis = end
+                        renderBookingDateAndTotal()
+                    }
+                } else {
+                    val current = if (isCheckIn) checkInTime else checkOutTime
+                    val defHour = if (isCheckIn) 14 else 12
+                    DateTimePickerHelper.showTimePicker(
+                        requireContext(),
+                        current,
+                        defaultHour = defHour,
+                        defaultMinute = 0
+                    ) { picked ->
+                        if (isCheckIn) {
+                            checkInTime = picked
+                        } else {
+                            checkOutTime = picked
+                        }
+                        renderBookingDateAndTotal()
+                    }
+                }
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
@@ -123,5 +242,6 @@ class BookingDetailFragment : Fragment() {
 
     companion object {
         const val ARG_HOTEL_ID = "hotel_id"
+        const val ARG_TRIP_ID = "trip_id"
     }
 }

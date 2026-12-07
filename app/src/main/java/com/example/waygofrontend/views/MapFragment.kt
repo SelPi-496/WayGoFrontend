@@ -14,6 +14,7 @@ import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.databinding.FragmentMapBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.MapViewModel
 import kotlinx.coroutines.launch
 
@@ -71,7 +72,7 @@ class MapFragment : Fragment() {
         }
         val dest = destinations.getOrNull(position) ?: destinations.firstOrNull()
         if (dest != null) {
-            binding.imgMapPhoto.setBackgroundResource(WaygoData.destinationImageRes(dest.id))
+            binding.imgMapPhoto.loadWaygoPhoto(dest.imageUrl, WaygoData.destinationImageRes(dest.id))
             binding.tvMapName.text = dest.name
             binding.tvMapPlace.text = dest.place
         }

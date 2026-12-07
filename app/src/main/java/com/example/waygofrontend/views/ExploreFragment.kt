@@ -12,7 +12,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -22,10 +21,12 @@ import com.example.waygofrontend.R
 import com.example.waygofrontend.data.WaygoData
 import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.databinding.FragmentExploreBinding
-import com.example.waygofrontend.databinding.ItemCategoryBinding
 import com.example.waygofrontend.databinding.ItemDestinationCardBinding
+import com.example.waygofrontend.databinding.ItemSavedPlaceBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
+import com.example.waygofrontend.ui.state.ExploreStyleFilter
 import com.example.waygofrontend.ui.viewmodel.ExploreViewModel
 import kotlinx.coroutines.launch
 
@@ -52,9 +53,10 @@ class ExploreFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (!AppContainer.getRepository().isLoggedIn() || AppContainer.getSessionManager().isAdmin()) return
 
         highlightTitle()
-        renderCategories()
+        setupStyleFilters()
         setupActions()
         setupSearch()
         observeViewModel()
@@ -62,6 +64,7 @@ class ExploreFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        if (!AppContainer.getRepository().isLoggedIn() || AppContainer.getSessionManager().isAdmin()) return
         updateThemeIcon()
         viewModel.loadDestinations()
     }
@@ -81,17 +84,30 @@ class ExploreFragment : Fragment() {
                     parts.size == 1 -> parts.first().take(2).uppercase()
                     else -> "${parts.first().first()}${parts.last().first()}".uppercase()
                 }
-                binding.tvTrendingTitle.text = if (state.searchQuery.isEmpty()) {
-                    getString(R.string.trending_title)
-                } else {
-                    getString(R.string.search_results_title)
+                val isDefaultExplore = state.searchQuery.isEmpty() && state.selectedStyleFilter == ExploreStyleFilter.ALL
+                binding.tvTrendingTitle.text = when {
+                    isDefaultExplore -> getString(R.string.trending_title)
+                    state.searchQuery.isNotEmpty() -> getString(R.string.search_results_title)
+                    else -> when (state.selectedStyleFilter) {
+                        ExploreStyleFilter.BEACH -> getString(R.string.explore_filter_beach)
+                        ExploreStyleFilter.MOUNTAIN -> getString(R.string.explore_filter_mountain)
+                        ExploreStyleFilter.HERITAGE -> getString(R.string.explore_filter_heritage)
+                        ExploreStyleFilter.BUDGET -> getString(R.string.explore_filter_budget)
+                        ExploreStyleFilter.ALL -> getString(R.string.trending_title)
+                    }
                 }
-                binding.tvTrendingSubtitle.text = if (state.searchQuery.isEmpty()) {
+                binding.tvTrendingSubtitle.text = if (isDefaultExplore) {
                     getString(R.string.trending_subtitle)
                 } else {
                     getString(R.string.destinations_found, state.destinations.size)
                 }
+
+                val showEmpty = state.destinations.isEmpty() && !state.isLoading
+                binding.emptyExploreCard.visibility = if (showEmpty) View.VISIBLE else View.GONE
+                binding.destinationScroll.visibility = if (showEmpty) View.GONE else View.VISIBLE
+
                 renderDestinations(state.destinations, state.savedDestinationIds)
+                renderSavedDestinations(state.savedDestinations)
             }
         }
         viewModel.loadDestinations()
@@ -122,23 +138,41 @@ class ExploreFragment : Fragment() {
         binding.tvExploreTitle.text = span
     }
 
-    private fun renderCategories() {
-        val container = binding.categoryContainer
+    private fun setupStyleFilters() {
+        binding.chipGroupExploreStyle.setOnCheckedStateChangeListener { _, checkedIds ->
+            val filter = when (checkedIds.firstOrNull()) {
+                R.id.chipExploreBeach -> ExploreStyleFilter.BEACH
+                R.id.chipExploreMountain -> ExploreStyleFilter.MOUNTAIN
+                R.id.chipExploreHeritage -> ExploreStyleFilter.HERITAGE
+                R.id.chipExploreBudget -> ExploreStyleFilter.BUDGET
+                else -> ExploreStyleFilter.ALL
+            }
+            viewModel.selectStyleFilter(filter)
+        }
+        binding.btnResetExploreFilter.setOnClickListener {
+            binding.etSearch.setText("")
+            binding.chipExploreAll.isChecked = true
+            viewModel.resetFilters()
+        }
+    }
+
+    private fun renderSavedDestinations(items: List<Destination>) {
+        if (items.isEmpty()) {
+            binding.savedDestinationsSection.visibility = View.GONE
+            binding.savedDestinationsList.removeAllViews()
+            return
+        }
+        binding.savedDestinationsSection.visibility = View.VISIBLE
+        binding.tvSavedDestinationsTitle.text = getString(R.string.explore_saved_title, items.size)
+        val container = binding.savedDestinationsList
         container.removeAllViews()
         val inflater = layoutInflater
-        WaygoData.categories.forEach { category ->
-            val item = ItemCategoryBinding.inflate(inflater, container, false)
-            item.label.text = category.label
-            item.icon.setImageResource(category.iconRes)
-            item.icon.setColorFilter(ContextCompat.getColor(requireContext(), category.tintRes))
-            ViewCompat.setBackgroundTintList(
-                item.iconContainer,
-                ContextCompat.getColorStateList(requireContext(), category.backgroundRes)
-            )
-            item.root.setOnClickListener {
-                val args = Bundle().apply { putString(ARG_CATEGORY, category.label) }
-                findNavController().navigate(R.id.action_explore_to_service, args)
-            }
+        items.forEach { destination ->
+            val item = ItemSavedPlaceBinding.inflate(inflater, container, false)
+            item.photo.loadWaygoPhoto(destination.imageUrl, WaygoData.destinationImageRes(destination.id))
+            item.tvName.text = destination.name
+            item.tvPlace.text = destination.place
+            item.root.setOnClickListener { openDetail(destination) }
             container.addView(item.root)
         }
     }
@@ -149,7 +183,7 @@ class ExploreFragment : Fragment() {
         val inflater = layoutInflater
         items.forEach { destination ->
             val item = ItemDestinationCardBinding.inflate(inflater, container, false)
-            item.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
+            item.photo.loadWaygoPhoto(destination.imageUrl, WaygoData.destinationImageRes(destination.id))
             item.tvName.text = destination.name
             item.tvPlace.text = destination.place
             item.tvPriceLabel.text = getString(R.string.price_from) + " " + destination.price

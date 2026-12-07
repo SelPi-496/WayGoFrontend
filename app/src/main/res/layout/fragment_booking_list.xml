@@ -51,50 +51,190 @@
                 android:textColor="@color/waygo_text_secondary"
                 android:textSize="12sp" />
 
-            <LinearLayout
+            <!-- Trip Picker Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTripPicker"
+                style="@style/Widget.WayGo.Card"
                 android:layout_width="match_parent"
-                android:layout_height="54dp"
-                android:layout_marginTop="18dp"
-                android:background="@drawable/bg_search"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="12dp">
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="18dp"
+                app:strokeColor="@color/waygo_blue">
 
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:contentDescription="@string/cd_search"
-                    android:src="@drawable/ic_search"
-                    app:tint="@color/waygo_text_muted" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
 
-                <EditText
-                    android:id="@+id/etHotelSearch"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:textColor="@color/waygo_text_primary"
-                    android:textColorHint="@color/waygo_text_muted"
-                    android:textSize="12sp" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:contentDescription="@string/cd_filter"
-                    android:src="@drawable/ic_settings"
-                    app:tint="@color/waygo_blue" />
-            </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.08"
+                            android:text="KẾ HOẠCH ĐANG ĐẶT CHỖ"
+                            android:textColor="@color/waygo_blue"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/tvActiveTripTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/waygo_text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/tvActiveTripMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/waygo_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvChangeTrip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_badge_blue"
+                        android:fontFamily="sans-serif-medium"
+                        android:paddingStart="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="6dp"
+                        android:text="Đổi kế hoạch"
+                        android:textColor="@color/waygo_blue"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- Bookings scoped to Selected Trip -->
+        <LinearLayout
+            android:id="@+id/myBookingsSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="20dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvTripBookingsHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="Đã đặt cho kế hoạch này (Chạm để Thanh toán / Hủy)"
+                android:textColor="@color/waygo_text_primary"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/myBookingsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_search"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/cd_search"
+                android:src="@drawable/ic_search"
+                app:tint="@color/waygo_text_muted" />
+
+            <EditText
+                android:id="@+id/etHotelSearch"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textColor="@color/waygo_text_primary"
+                android:textColorHint="@color/waygo_text_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/cd_filter"
+                android:src="@drawable/ic_settings"
+                app:tint="@color/waygo_blue" />
+        </LinearLayout>
+
+        <!-- Segmented Switch: Hotels vs Services -->
+        <LinearLayout
+            android:id="@+id/bookingModeSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_auth_tab_container"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <TextView
+                android:id="@+id/tabBookingHotels"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_rounded_12"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="Khách sạn"
+                android:textColor="@color/waygo_blue"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tabBookingServices"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="Dịch vụ tại điểm đến"
+                android:textColor="@color/waygo_text_secondary"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <HorizontalScrollView
+            android:id="@+id/hotelFilterScroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:clipToPadding="false"
             android:paddingStart="20dp"
             android:paddingEnd="20dp"
@@ -142,35 +282,9 @@
         </HorizontalScrollView>
 
         <LinearLayout
-            android:id="@+id/myBookingsSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="18dp"
-            android:layout_marginEnd="20dp"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:text="Đơn đặt chỗ của bạn (Chạm để Thanh toán / Hủy)"
-                android:textColor="@color/waygo_text_primary"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:id="@+id/myBookingsList"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="vertical" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="14dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="20dp"
@@ -191,6 +305,7 @@
                     android:textSize="16sp" />
 
                 <TextView
+                    android:id="@+id/tvMatchNote"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
@@ -212,6 +327,20 @@
                 android:textSize="10sp" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tvEmptyBookingCatalog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_rounded_16"
+            android:gravity="center"
+            android:padding="20dp"
+            android:textColor="@color/waygo_text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/hotelList"
             android:layout_width="match_parent"
@@ -220,5 +349,15 @@
             android:layout_marginTop="14dp"
             android:layout_marginEnd="20dp"
             android:orientation="vertical" />
+
+        <LinearLayout
+            android:id="@+id/serviceList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="20dp"
+            android:orientation="vertical"
+            android:visibility="gone" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

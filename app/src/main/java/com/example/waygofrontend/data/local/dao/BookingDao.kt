@@ -1,9 +1,10 @@
 package com.example.waygofrontend.data.local.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Delete
+import androidx.room.Transaction
 import com.example.waygofrontend.data.model.Booking
 import kotlinx.coroutines.flow.Flow
 
@@ -30,4 +31,26 @@ interface BookingDao {
 
     @Query("DELETE FROM bookings WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM bookings WHERE tripId = :tripId")
+    suspend fun deleteByTrip(tripId: String)
+
+    @Query("DELETE FROM bookings")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForTrip(tripId: String, bookings: List<Booking>) {
+        deleteByTrip(tripId)
+        if (bookings.isNotEmpty()) {
+            insertAll(bookings)
+        }
+    }
+
+    @Transaction
+    suspend fun replaceAll(bookings: List<Booking>) {
+        deleteAll()
+        if (bookings.isNotEmpty()) {
+            insertAll(bookings)
+        }
+    }
 }

@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.example.waygofrontend.R
 import com.example.waygofrontend.databinding.FragmentAddActivityBinding
+import com.example.waygofrontend.ui.DateTimePickerHelper
 
 class AddActivityFragment : Fragment() {
 
@@ -29,10 +30,15 @@ class AddActivityFragment : Fragment() {
 
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
 
-        binding.etName.setText(getString(R.string.activity_name_hint))
-        binding.etTime.setText(getString(R.string.activity_time_hint))
-        binding.etCost.setText(getString(R.string.activity_cost_hint))
-        binding.etPlace.setText(getString(R.string.activity_location_hint))
+        binding.etTime.setText(DateTimePickerHelper.currentTimeFormatted())
+        binding.etTime.setOnClickListener {
+            DateTimePickerHelper.showTimePicker(
+                requireContext(),
+                binding.etTime.text?.toString()
+            ) { picked ->
+                binding.etTime.setText(picked)
+            }
+        }
 
         binding.cardSmartHint.setOnClickListener {
             parentFragmentManager.setFragmentResult(

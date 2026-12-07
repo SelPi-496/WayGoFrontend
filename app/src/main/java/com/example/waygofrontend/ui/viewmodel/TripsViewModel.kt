@@ -6,6 +6,10 @@ import com.example.waygofrontend.data.repository.DestinationRepository
 import com.example.waygofrontend.data.repository.TripRepository
 import com.example.waygofrontend.data.repository.UserRepository
 import com.example.waygofrontend.ui.state.TripsUiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,33 +25,31 @@ class TripsViewModel(
     private val _state = MutableStateFlow(TripsUiState())
     val state: StateFlow<TripsUiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun loadTrips() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
                 val userId = userRepository.currentUserId()
-                val localDests = destinationRepository.getDestinations().first()
-                val localTrips = tripRepository.getTripsByUser(userId).first().ifEmpty {
-                    tripRepository.getTrips().first()
-                }
-                if (localTrips.isNotEmpty() || localDests.isNotEmpty()) {
-                    _state.value = _state.value.copy(
-                        trips = localTrips,
-                        destinationsMap = localDests.associateBy { it.id },
-                        isLoading = false
-                    )
+                val (destRes, userTripsRes) = coroutineScope {
+                    val destDeferred = async { destinationRepository.refreshDestinations() }
+                    val tripsDeferred = async { tripRepository.refreshTrips(userId) }
+                    destDeferred.await() to tripsDeferred.await()
                 }
 
-                val destRes = destinationRepository.refreshDestinations()
-                val destMap = (if (destRes.success && destRes.data != null) destRes.data else localDests)
-                    .associateBy { it.id }
+                val dests = if (destRes.success && destRes.data != null) {
+                    destRes.data
+                } else {
+                    destinationRepository.getDestinations().first()
+                }
+                val destMap = dests.associateBy { it.id }
 
-                val userTripsRes = tripRepository.refreshTrips(userId)
-                val trips = if (userTripsRes.success && !userTripsRes.data.isNullOrEmpty()) {
+                val trips = if (userTripsRes.success && userTripsRes.data != null) {
                     userTripsRes.data
                 } else {
-                    val allRes = tripRepository.refreshTrips(null)
-                    if (allRes.success && !allRes.data.isNullOrEmpty()) allRes.data else localTrips
+                    tripRepository.getTripsByUser(userId).first()
                 }
 
                 _state.value = _state.value.copy(
@@ -56,6 +58,8 @@ class TripsViewModel(
                     isLoading = false,
                     error = if (trips.isEmpty() && !userTripsRes.success) userTripsRes.message else null
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(isLoading = false, error = e.message)
             }

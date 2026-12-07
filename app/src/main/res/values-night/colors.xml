@@ -41,4 +41,16 @@
     <color name="scrim_white_20">#33FFFFFF</color>
     <color name="scrim_white_15">#26FFFFFF</color>
     <color name="photo_icon">#99FFFFFF</color>
+
+    <!-- Admin Header (Dark) -->
+    <color name="admin_header_start">#0F172A</color>
+    <color name="admin_header_center">#1E293B</color>
+    <color name="admin_header_end">#312E81</color>
+    <color name="admin_header_title">#F8FAFC</color>
+    <color name="admin_header_sub">#CBD5E1</color>
+    <color name="admin_badge_bg">#33F59E0B</color>
+    <color name="admin_badge_text">#FBBF24</color>
+    <color name="admin_header_btn_bg">#24FFFFFF</color>
+    <color name="admin_header_icon">#FFFFFF</color>
+    <color name="admin_header_logout">#FCA5A5</color>
 </resources>

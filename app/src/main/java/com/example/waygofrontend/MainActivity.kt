@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.addCallback
+import androidx.annotation.IdRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -16,10 +17,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.NavigationUI
 import com.example.waygofrontend.databinding.ActivityMainBinding
 import com.example.waygofrontend.di.AppContainer
 import kotlinx.coroutines.flow.first
@@ -36,6 +35,11 @@ class MainActivity : AppCompatActivity() {
     private val lockBadges = mutableListOf<View>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val isDark = getSharedPreferences(PREFS_THEME, MODE_PRIVATE).getBoolean(KEY_DARK_MODE, false)
+        val desiredMode = if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        if (AppCompatDelegate.getDefaultNightMode() != desiredMode) {
+            AppCompatDelegate.setDefaultNightMode(desiredMode)
+        }
         super.onCreate(savedInstanceState)
         AppContainer.init(this)
         hasTrips = savedInstanceState?.getBoolean(KEY_HAS_TRIPS) ?: false
@@ -64,7 +68,8 @@ class MainActivity : AppCompatActivity() {
                 navController.navigate(R.id.tripPlannerFragment)
                 true
             } else {
-                NavigationUI.onNavDestinationSelected(item, navController)
+                navigateTopLevel(item.itemId)
+                true
             }
         }
 
@@ -77,34 +82,121 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupLockBadges()
-        syncInitialData()
+        val isLoggedIn = AppContainer.getRepository().isLoggedIn()
+        val isAdmin = AppContainer.getSessionManager().isAdmin()
+        if (!isLoggedIn) {
+            if (savedInstanceState == null) {
+                val options = NavOptions.Builder()
+                    .setPopUpTo(navController.graph.id, true, false)
+                    .setRestoreState(false)
+                    .build()
+                navController.navigate(R.id.authFragment, null, options)
+            }
+        } else if (isAdmin) {
+            if (savedInstanceState == null) {
+                val options = NavOptions.Builder()
+                    .setPopUpTo(navController.graph.id, true, false)
+                    .setRestoreState(false)
+                    .build()
+                navController.navigate(R.id.adminFragment, null, options)
+            }
+        } else {
+            syncInitialData()
+        }
 
         onBackPressedDispatcher.addCallback(this) {
-            if (!navController.navigateUp()) finish()
+            if (navController.navigateUp()) {
+                return@addCallback
+            }
+            val currentId = navController.currentDestination?.id
+            if (currentId != null && currentId in topLevelDestinations && currentId != R.id.exploreFragment) {
+                navigateTopLevel(R.id.exploreFragment)
+            } else {
+                finish()
+            }
         }
+    }
+
+    private fun navigateTopLevel(@IdRes destinationId: Int, forceReset: Boolean = false) {
+        if (!forceReset && navController.currentDestination?.id == destinationId) {
+            return
+        }
+        val options = NavOptions.Builder()
+            .setPopUpTo(navController.graph.id, true, false)
+            .setRestoreState(false)
+            .setLaunchSingleTop(!forceReset)
+            .build()
+        navController.navigate(destinationId, null, options)
+    }
+
+    fun onAuthSuccess() {
+        hasTrips = false
+        selectedDestinationId = null
+        selectedTripId = null
+        updateLockBadges()
+        if (AppContainer.getSessionManager().isAdmin()) {
+            val options = NavOptions.Builder()
+                .setPopUpTo(navController.graph.id, true, false)
+                .setRestoreState(false)
+                .setLaunchSingleTop(true)
+                .build()
+            navController.navigate(R.id.adminFragment, null, options)
+            return
+        }
+        syncInitialData()
+        navigateTopLevel(R.id.exploreFragment, forceReset = true)
+        binding.bottomNav.menu.findItem(R.id.exploreFragment)?.isChecked = true
+    }
+
+    fun onLoggedOut() {
+        hasTrips = false
+        selectedDestinationId = null
+        selectedTripId = null
+        updateLockBadges()
+        val options = NavOptions.Builder()
+            .setPopUpTo(navController.graph.id, true, false)
+            .setRestoreState(false)
+            .setLaunchSingleTop(true)
+            .build()
+        navController.navigate(R.id.authFragment, null, options)
     }
 
     private fun syncInitialData() {
         lifecycleScope.launch {
             val repo = AppContainer.getRepository()
+            val userId = repo.currentUserId()
             repo.refreshDestinations()
-            val tripsResponse = repo.refreshTrips(repo.currentUserId())
-            val trips = if (tripsResponse.success && !tripsResponse.data.isNullOrEmpty()) {
-                tripsResponse.data
+            val tripsResponse = repo.refreshTrips(userId)
+            val trips = if (tripsResponse.success) {
+                tripsResponse.data.orEmpty()
             } else {
-                repo.getTrips().first()
+                repo.getTripsByUser(userId).first()
             }
             if (trips.isNotEmpty()) {
                 hasTrips = true
-                if (selectedDestinationId == null) {
-                    selectedDestinationId = trips.first().destinationId
-                }
-                if (selectedTripId == null || trips.none { it.id == selectedTripId }) {
-                    selectedTripId = trips.first().id
-                }
-                updateLockBadges()
+                val activeTrip = trips.firstOrNull { it.id == selectedTripId } ?: trips.first()
+                selectedTripId = activeTrip.id
+                selectedDestinationId = activeTrip.destinationId
+            } else {
+                hasTrips = false
+                selectedDestinationId = null
+                selectedTripId = null
             }
+            updateLockBadges()
         }
+    }
+
+    fun refreshUserTripsState() {
+        syncInitialData()
+    }
+
+    fun openBookingForTrip(destinationId: String, tripId: String) {
+        hasTrips = true
+        selectedDestinationId = destinationId
+        selectedTripId = tripId
+        updateLockBadges()
+        navigateTopLevel(R.id.bookingListFragment, forceReset = true)
+        binding.bottomNav.menu.findItem(R.id.bookingListFragment)?.isChecked = true
     }
 
     fun onTripCreated(destinationId: String, tripId: String? = null) {
@@ -114,11 +206,7 @@ class MainActivity : AppCompatActivity() {
             selectedTripId = tripId
         }
         updateLockBadges()
-        val options = NavOptions.Builder()
-            .setPopUpTo(navController.graph.findStartDestination().id, false, true)
-            .setLaunchSingleTop(true)
-            .build()
-        navController.navigate(R.id.tripsFragment, null, options)
+        navigateTopLevel(R.id.tripsFragment, forceReset = true)
         binding.bottomNav.menu.findItem(R.id.tripsFragment)?.isChecked = true
     }
 
@@ -169,12 +257,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun toggleTheme() {
-        val nextMode = if (isNightMode()) {
-            AppCompatDelegate.MODE_NIGHT_NO
-        } else {
-            AppCompatDelegate.MODE_NIGHT_YES
-        }
-        AppCompatDelegate.setDefaultNightMode(nextMode)
+        val nextDark = !isNightMode()
+        getSharedPreferences(PREFS_THEME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DARK_MODE, nextDark)
+            .apply()
+        AppCompatDelegate.setDefaultNightMode(
+            if (nextDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
     }
 
     fun isNightMode(): Boolean {
@@ -190,6 +280,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val PREFS_THEME = "waygo_theme"
+        const val KEY_DARK_MODE = "dark_mode"
         const val KEY_HAS_TRIPS = "has_trips"
         const val KEY_SELECTED_DESTINATION = "selected_destination"
         const val KEY_SELECTED_TRIP = "selected_trip"

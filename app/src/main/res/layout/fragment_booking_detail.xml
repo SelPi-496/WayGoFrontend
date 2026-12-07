@@ -18,10 +18,12 @@
             android:layout_width="match_parent"
             android:layout_height="250dp">
 
-            <View
+            <ImageView
                 android:id="@+id/photo"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop" />
 
             <View
                 android:layout_width="match_parent"
@@ -88,6 +90,21 @@
             android:paddingStart="20dp"
             android:paddingTop="18dp"
             android:paddingEnd="20dp">
+
+            <TextView
+                android:id="@+id/tvTripBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_badge_blue"
+                android:fontFamily="sans-serif-medium"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:textColor="@color/waygo_blue"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -237,13 +254,18 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:orientation="horizontal"
-                    android:paddingTop="14dp">
+                    android:paddingTop="6dp">
 
                     <LinearLayout
+                        android:id="@+id/boxCheckIn"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:background="@drawable/bg_date_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="10dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -253,6 +275,7 @@
                             android:textSize="9sp" />
 
                         <TextView
+                            android:id="@+id/tvCheckInValue"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -263,10 +286,16 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/boxCheckOut"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:background="@drawable/bg_date_field"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="10dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -276,6 +305,7 @@
                             android:textSize="9sp" />
 
                         <TextView
+                            android:id="@+id/tvCheckOutValue"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -285,6 +315,14 @@
                             android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Chạm vào Nhận phòng / Trả phòng để đổi ngày và giờ"
+                    android:textColor="@color/waygo_blue"
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -301,6 +339,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvTotalNightsLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/total_nights"

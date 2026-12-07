@@ -19,6 +19,7 @@ import com.example.waygofrontend.databinding.FragmentTripsBinding
 import com.example.waygofrontend.databinding.ItemTripBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.TripsViewModel
 import kotlinx.coroutines.launch
 
@@ -26,6 +27,9 @@ class TripsFragment : Fragment() {
 
     private var _binding: FragmentTripsBinding? = null
     private val binding get() = _binding!!
+
+    private var lastRenderedTrips: List<Trip>? = null
+    private var lastRenderedDestinations: Map<String, Destination>? = null
 
     private val viewModel: TripsViewModel by viewModels {
         ViewModelFactory {
@@ -47,7 +51,6 @@ class TripsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         observeViewModel()
-        viewModel.loadTrips()
 
         binding.btnAddTrip.setOnClickListener {
             findNavController().navigate(R.id.action_trips_to_planner)
@@ -62,7 +65,11 @@ class TripsFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
-                renderTrips(state.trips, state.destinationsMap)
+                if (state.trips != lastRenderedTrips || state.destinationsMap != lastRenderedDestinations) {
+                    lastRenderedTrips = state.trips
+                    lastRenderedDestinations = state.destinationsMap
+                    renderTrips(state.trips, state.destinationsMap)
+                }
             }
         }
     }
@@ -74,7 +81,7 @@ class TripsFragment : Fragment() {
         trips.forEach { trip ->
             val item = ItemTripBinding.inflate(inflater, container, false)
             val destName = destinationsMap[trip.destinationId]?.name ?: trip.destinationId
-            item.photo.setBackgroundResource(WaygoData.destinationImageRes(trip.destinationId))
+            item.photo.loadWaygoPhoto(destinationsMap[trip.destinationId]?.imageUrl, WaygoData.destinationImageRes(trip.destinationId))
             item.tvName.text = destName
             item.tvStatus.text = trip.status
             item.tvDates.text = "${trip.range} · ${trip.days} ngày"
@@ -92,6 +99,9 @@ class TripsFragment : Fragment() {
                     .setMessage("Bạn có chắc muốn xóa chuyến đi $destName (${trip.range})?")
                     .setPositiveButton("Xóa") { _, _ ->
                         viewModel.deleteTrip(trip.id) { ok ->
+                            if (ok) {
+                                (requireActivity() as? MainActivity)?.refreshUserTripsState()
+                            }
                             Toast.makeText(
                                 requireContext(),
                                 if (ok) "Đã xóa chuyến đi" else "Không thể xóa chuyến đi",
@@ -109,6 +119,8 @@ class TripsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        lastRenderedTrips = null
+        lastRenderedDestinations = null
         _binding = null
     }
 }

@@ -16,9 +16,9 @@ interface TripRepository {
     suspend fun updateTrip(trip: Trip): ApiResponse<Trip>
     suspend fun deleteTrip(id: String): ApiResponse<Void>
 
-    suspend fun getActivities(destinationId: String?, day: Int? = null): ApiResponse<List<Activity>>
+    suspend fun getActivities(tripId: String? = null, destinationId: String? = null, day: Int? = null): ApiResponse<List<Activity>>
     suspend fun saveActivity(activity: Activity): ApiResponse<Activity>
-    suspend fun generateAiActivities(destinationId: String, day: Int = 1): ApiResponse<List<Activity>>
+    suspend fun generateAiActivities(tripId: String? = null, destinationId: String, day: Int = 1): ApiResponse<List<Activity>>
     suspend fun updateActivity(id: String, activity: Activity): ApiResponse<Activity>
     suspend fun deleteActivity(id: String): ApiResponse<Void>
 }

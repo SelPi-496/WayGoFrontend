@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.core.util.Pair
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -20,15 +19,11 @@ import com.example.waygofrontend.databinding.FragmentTripPlannerBinding
 import com.example.waygofrontend.databinding.ItemAdvisorDestinationBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.DateTimePickerHelper
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.TripPlannerViewModel
 import com.google.android.material.chip.Chip
-import com.google.android.material.datepicker.MaterialDatePicker
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
 class TripPlannerFragment : Fragment() {
 
@@ -42,11 +37,8 @@ class TripPlannerFragment : Fragment() {
         }
     }
 
-    private val dateFormatter = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }
-    private var startDateMillis: Long = 1754956800000L // 12/08/2025 UTC
-    private var endDateMillis: Long = 1755216000000L   // 15/08/2025 UTC
+    private var startDateMillis: Long = DateTimePickerHelper.defaultTripDates().first
+    private var endDateMillis: Long = DateTimePickerHelper.defaultTripDates().second
     private var selectedIndex = 0
     private var awaitingRecommendation = false
 
@@ -61,6 +53,12 @@ class TripPlannerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        val (defStart, defEnd) = DateTimePickerHelper.defaultTripDates()
+        startDateMillis = defStart
+        endDateMillis = defEnd
+        binding.tvStartDate.text = DateTimePickerHelper.formatDateDdMmYyyy(startDateMillis)
+        binding.tvEndDate.text = DateTimePickerHelper.formatDateDdMmYyyy(endDateMillis)
 
         binding.btnClose.setOnClickListener { findNavController().navigateUp() }
         binding.btnCloseResults.setOnClickListener { findNavController().navigateUp() }
@@ -79,8 +77,8 @@ class TripPlannerFragment : Fragment() {
             val newTrip = Trip(
                 id = "trip_${System.currentTimeMillis()}",
                 destinationId = destination.id,
-                range = formatTripRange(),
-                days = computeDays(),
+                range = DateTimePickerHelper.formatTripRange(startDateMillis, endDateMillis),
+                days = DateTimePickerHelper.computeDays(startDateMillis, endDateMillis),
                 status = "Đang lên kế hoạch",
                 userId = AppContainer.getRepository().currentUserId()
             )
@@ -124,19 +122,19 @@ class TripPlannerFragment : Fragment() {
     }
 
     private fun pickDates() {
-        val picker = MaterialDatePicker.Builder.dateRangePicker()
-            .setTitleText("Chọn ngày đi và ngày về")
-            .setSelection(Pair(startDateMillis, endDateMillis))
-            .build()
-        picker.addOnPositiveButtonClickListener { selection ->
-            val first = selection.first ?: return@addOnPositiveButtonClickListener
-            val second = selection.second ?: first
-            startDateMillis = first
-            endDateMillis = if (second >= first) second else first
-            binding.tvStartDate.text = dateFormatter.format(Date(startDateMillis))
-            binding.tvEndDate.text = dateFormatter.format(Date(endDateMillis))
+        DateTimePickerHelper.showDateRangePicker(
+            fragmentManager = parentFragmentManager,
+            title = "Chọn ngày đi và ngày về",
+            initialStartMillis = startDateMillis,
+            initialEndMillis = endDateMillis,
+            allowPastDates = false,
+            tag = "trip_planner_date_range"
+        ) { start, end, _, _ ->
+            startDateMillis = start
+            endDateMillis = end
+            binding.tvStartDate.text = DateTimePickerHelper.formatDateDdMmYyyy(startDateMillis)
+            binding.tvEndDate.text = DateTimePickerHelper.formatDateDdMmYyyy(endDateMillis)
         }
-        picker.show(parentFragmentManager, "trip_date_range")
     }
 
     private fun updateBudget(value: Float) {
@@ -181,7 +179,7 @@ class TripPlannerFragment : Fragment() {
         container.removeAllViews()
         items.forEachIndexed { index, dest ->
             val cardBinding = ItemAdvisorDestinationBinding.inflate(layoutInflater, container, false)
-            cardBinding.photo.setBackgroundResource(WaygoData.destinationImageRes(dest.id))
+            cardBinding.photo.loadWaygoPhoto(dest.imageUrl, WaygoData.destinationImageRes(dest.id))
             cardBinding.tvName.text = dest.name
             cardBinding.tvMatch.text = getString(R.string.match_percent, dest.match)
             cardBinding.tvReason.text = dest.reason
@@ -203,25 +201,6 @@ class TripPlannerFragment : Fragment() {
         val chosen = items.getOrNull(selectedIndex) ?: return
         binding.tvReason.text = "${getString(R.string.ai_reason_title, chosen.name)}\n${chosen.reason}"
         binding.btnChoose.text = getString(R.string.choose_and_plan, chosen.name)
-    }
-
-    private fun computeDays(): Int {
-        val diff = ((endDateMillis - startDateMillis) / 86_400_000L).toInt() + 1
-        return diff.coerceIn(1, 30)
-    }
-
-    private fun formatTripRange(): String {
-        val calStart = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = startDateMillis }
-        val calEnd = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = endDateMillis }
-        val d1 = calStart.get(Calendar.DAY_OF_MONTH)
-        val m1 = calStart.get(Calendar.MONTH) + 1
-        val d2 = calEnd.get(Calendar.DAY_OF_MONTH)
-        val m2 = calEnd.get(Calendar.MONTH) + 1
-        return if (m1 == m2) {
-            "$d1–$d2 tháng $m1"
-        } else {
-            "$d1/$m1 – $d2/$m2"
-        }
     }
 
     override fun onDestroyView() {

@@ -18,24 +18,17 @@
             android:layout_height="150dp"
             android:clipToOutline="true">
 
-            <View
+            <ImageView
                 android:id="@+id/photo"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop" />
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_scrim_bottom" />
-
-            <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_gravity="center"
-                android:alpha="0.3"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_experience"
-                app:tint="@color/white" />
         </FrameLayout>
 
         <LinearLayout

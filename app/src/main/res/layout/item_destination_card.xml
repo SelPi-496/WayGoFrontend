@@ -15,19 +15,12 @@
         android:layout_height="match_parent"
         android:clipToOutline="true">
 
-        <View
+        <ImageView
             android:id="@+id/photo"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <ImageView
-            android:layout_width="86dp"
-            android:layout_height="86dp"
-            android:layout_gravity="center"
-            android:alpha="0.32"
+            android:layout_height="match_parent"
             android:contentDescription="@null"
-            android:src="@drawable/ic_experience"
-            app:tint="@color/white" />
+            android:scaleType="centerCrop" />
 
         <View
             android:layout_width="match_parent"

@@ -2,6 +2,7 @@ package com.example.waygofrontend.data.model
 
 data class Activity(
     val id: String = "",
+    val tripId: String = "",
     val destinationId: String = "",
     val day: Int = 1,
     val time: String,

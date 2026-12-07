@@ -56,4 +56,16 @@
     <color name="gradient_indigo_end">#A78BFA</color>
     <color name="gradient_sunset_start">#F59E0B</color>
     <color name="gradient_sunset_end">#FB7185</color>
+
+    <!-- Admin Header (Light) -->
+    <color name="admin_header_start">#FFFFFF</color>
+    <color name="admin_header_center">#F1F5FF</color>
+    <color name="admin_header_end">#E0E7FF</color>
+    <color name="admin_header_title">#0F172A</color>
+    <color name="admin_header_sub">#475569</color>
+    <color name="admin_badge_bg">#FEF3C7</color>
+    <color name="admin_badge_text">#B45309</color>
+    <color name="admin_header_btn_bg">#E2E8F0</color>
+    <color name="admin_header_icon">#1E293B</color>
+    <color name="admin_header_logout">#DC2626</color>
 </resources>

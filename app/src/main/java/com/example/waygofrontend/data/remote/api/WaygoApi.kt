@@ -1,7 +1,11 @@
 package com.example.waygofrontend.data.remote.api
 
 import com.example.waygofrontend.data.model.Activity
+import com.example.waygofrontend.data.model.AdminLoginRequest
+import com.example.waygofrontend.data.model.AdminLoginResult
+import com.example.waygofrontend.data.model.AdminStats
 import com.example.waygofrontend.data.model.ApiResponse
+import com.example.waygofrontend.data.model.AuthResponse
 import com.example.waygofrontend.data.model.Booking
 import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.data.model.Hotel
@@ -92,10 +96,10 @@ interface WaygoApi {
     fun updateUser(@Path("id") id: String, @Body user: User): Call<ApiResponse<User>>
 
     @POST("users/login")
-    fun loginUser(@Body request: LoginRequest): Call<ApiResponse<User>>
+    fun loginUser(@Body request: LoginRequest): Call<ApiResponse<AuthResponse>>
 
     @POST("users/register")
-    fun registerUser(@Body request: RegisterRequest): Call<ApiResponse<User>>
+    fun registerUser(@Body request: RegisterRequest): Call<ApiResponse<AuthResponse>>
 
     @POST("users/{id}/favorites/destinations/{destinationId}")
     fun toggleFavoriteDestination(
@@ -137,6 +141,7 @@ interface WaygoApi {
     // Activities
     @GET("activities")
     fun getActivities(
+        @Query("tripId") tripId: String? = null,
         @Query("destinationId") destinationId: String? = null,
         @Query("day") day: Int? = null
     ): Call<ApiResponse<List<Activity>>>
@@ -149,6 +154,7 @@ interface WaygoApi {
 
     @POST("activities/generate-ai")
     fun generateAiActivities(
+        @Query("tripId") tripId: String? = null,
         @Query("destinationId") destinationId: String,
         @Query("day") day: Int = 1
     ): Call<ApiResponse<List<Activity>>>
@@ -191,6 +197,31 @@ interface WaygoApi {
 
     @DELETE("reviews/{id}")
     fun deleteReview(@Path("id") id: String): Call<ApiResponse<Void>>
+
+    // Admin (cần token admin, được RetrofitClient tự gắn vào header)
+    @POST("admin/login")
+    fun adminLogin(@Body request: AdminLoginRequest): Call<ApiResponse<AdminLoginResult>>
+
+    @GET("admin/stats")
+    fun adminStats(): Call<ApiResponse<AdminStats>>
+
+    @GET("admin/bookings")
+    fun adminBookings(): Call<ApiResponse<List<Booking>>>
+
+    @PUT("admin/bookings/{id}/status")
+    fun adminUpdateBookingStatus(
+        @Path("id") id: String,
+        @Body body: Map<String, String>
+    ): Call<ApiResponse<Booking>>
+
+    @GET("admin/users")
+    fun adminUsers(): Call<ApiResponse<List<User>>>
+
+    @PUT("admin/users/{id}/role")
+    fun adminSetRole(@Path("id") id: String, @Body body: Map<String, String>): Call<ApiResponse<User>>
+
+    @DELETE("admin/users/{id}")
+    fun adminDeleteUser(@Path("id") id: String): Call<ApiResponse<Void>>
 
     // Seed Data
     @POST("seed")

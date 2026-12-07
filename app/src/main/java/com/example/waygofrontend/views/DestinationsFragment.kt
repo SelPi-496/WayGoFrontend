@@ -15,6 +15,7 @@ import com.example.waygofrontend.databinding.FragmentDestinationsBinding
 import com.example.waygofrontend.databinding.ItemDestinationLargeBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.DestinationsViewModel
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ class DestinationsFragment : Fragment() {
         val inflater = layoutInflater
         destinations.forEach { destination ->
             val item = ItemDestinationLargeBinding.inflate(inflater, container, false)
-            item.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
+            item.photo.loadWaygoPhoto(destination.imageUrl, WaygoData.destinationImageRes(destination.id))
             item.tvName.text = destination.name
             item.tvPlace.text = destination.place
             item.tvTag.text = destination.topLabel

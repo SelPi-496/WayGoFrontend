@@ -1,7 +1,11 @@
 package com.example.waygofrontend.data.remote
 
 import com.example.waygofrontend.data.model.Activity
+import com.example.waygofrontend.data.model.AdminLoginRequest
+import com.example.waygofrontend.data.model.AdminLoginResult
+import com.example.waygofrontend.data.model.AdminStats
 import com.example.waygofrontend.data.model.ApiResponse
+import com.example.waygofrontend.data.model.AuthResponse
 import com.example.waygofrontend.data.model.Booking
 import com.example.waygofrontend.data.model.Destination
 import com.example.waygofrontend.data.model.Hotel
@@ -59,8 +63,8 @@ class RemoteDataSource(private val api: WaygoApi) {
     suspend fun getUser(id: String): ApiResponse<User> = call { api.getUser(id) }
     suspend fun saveUser(user: User): ApiResponse<User> = call { api.saveUser(user) }
     suspend fun updateUser(id: String, user: User): ApiResponse<User> = call { api.updateUser(id, user) }
-    suspend fun loginUser(request: LoginRequest): ApiResponse<User> = call { api.loginUser(request) }
-    suspend fun registerUser(request: RegisterRequest): ApiResponse<User> = call { api.registerUser(request) }
+    suspend fun loginUser(request: LoginRequest): ApiResponse<AuthResponse> = call { api.loginUser(request) }
+    suspend fun registerUser(request: RegisterRequest): ApiResponse<AuthResponse> = call { api.registerUser(request) }
     suspend fun toggleFavoriteDestination(userId: String, destinationId: String): ApiResponse<User> =
         call { api.toggleFavoriteDestination(userId, destinationId) }
 
@@ -83,13 +87,13 @@ class RemoteDataSource(private val api: WaygoApi) {
     suspend fun deleteHotel(id: String): ApiResponse<Void> = call { api.deleteHotel(id) }
 
     // Activities
-    suspend fun getActivities(destinationId: String? = null, day: Int? = null): ApiResponse<List<Activity>> =
-        call { api.getActivities(destinationId, day) }
+    suspend fun getActivities(tripId: String? = null, destinationId: String? = null, day: Int? = null): ApiResponse<List<Activity>> =
+        call { api.getActivities(tripId, destinationId, day) }
 
     suspend fun getActivity(id: String): ApiResponse<Activity> = call { api.getActivity(id) }
     suspend fun saveActivity(activity: Activity): ApiResponse<Activity> = call { api.saveActivity(activity) }
-    suspend fun generateAiActivities(destinationId: String, day: Int = 1): ApiResponse<List<Activity>> =
-        call { api.generateAiActivities(destinationId, day) }
+    suspend fun generateAiActivities(tripId: String? = null, destinationId: String, day: Int = 1): ApiResponse<List<Activity>> =
+        call { api.generateAiActivities(tripId, destinationId, day) }
     suspend fun updateActivity(id: String, activity: Activity): ApiResponse<Activity> =
         call { api.updateActivity(id, activity) }
 
@@ -116,6 +120,21 @@ class RemoteDataSource(private val api: WaygoApi) {
     suspend fun saveReview(review: Review): ApiResponse<Review> = call { api.saveReview(review) }
     suspend fun deleteReview(id: String): ApiResponse<Void> = call { api.deleteReview(id) }
 
+    // Admin
+    suspend fun adminLogin(email: String, password: String): ApiResponse<AdminLoginResult> =
+        call { api.adminLogin(AdminLoginRequest(email, password)) }
+
+    suspend fun adminStats(): ApiResponse<AdminStats> = call { api.adminStats() }
+    suspend fun adminBookings(): ApiResponse<List<Booking>> = call { api.adminBookings() }
+    suspend fun adminUpdateBookingStatus(id: String, status: String): ApiResponse<Booking> =
+        call { api.adminUpdateBookingStatus(id, mapOf("status" to status)) }
+
+    suspend fun adminUsers(): ApiResponse<List<User>> = call { api.adminUsers() }
+    suspend fun adminSetRole(id: String, role: String): ApiResponse<User> =
+        call { api.adminSetRole(id, mapOf("role" to role)) }
+
+    suspend fun adminDeleteUser(id: String): ApiResponse<Void> = call { api.adminDeleteUser(id) }
+
     // Seed
     suspend fun seedData(force: Boolean = false): ApiResponse<Map<String, Int>> = call { api.seedData(force) }
 
@@ -126,7 +145,14 @@ class RemoteDataSource(private val api: WaygoApi) {
                 if (response.isSuccessful) {
                     response.body() ?: ApiResponse(null, "Empty response", false)
                 } else {
-                    ApiResponse(null, "Error ${response.code()}: ${response.message()}", false)
+                    // Backend trả lỗi dạng {"message": "..."} (vd. 401 thiếu token admin), ưu tiên hiển thị message này
+                    val serverMessage = try {
+                        response.errorBody()?.string()
+                            ?.let { com.google.gson.Gson().fromJson(it, ApiResponse::class.java)?.message }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    ApiResponse(null, serverMessage ?: "Error ${response.code()}: ${response.message()}", false)
                 }
             } catch (e: IOException) {
                 ApiResponse(null, "Network error: ${e.message}", false)
