@@ -12,6 +12,7 @@ data class ProfileUiState(
     val bookingsCount: Int = 0,
     val savedDestinations: List<Destination> = emptyList(),
     val bookings: List<Booking> = emptyList(),
+    val tripLabelsById: Map<String, String> = emptyMap(),
     val isLoading: Boolean = false,
     val error: String? = null,
     val message: String? = null,

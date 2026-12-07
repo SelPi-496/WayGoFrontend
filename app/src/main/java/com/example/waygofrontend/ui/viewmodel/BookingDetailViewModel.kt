@@ -7,6 +7,7 @@ import com.example.waygofrontend.data.model.Booking
 import com.example.waygofrontend.data.model.Hotel
 import com.example.waygofrontend.data.repository.BookingRepository
 import com.example.waygofrontend.data.repository.DestinationRepository
+import com.example.waygofrontend.data.repository.TripRepository
 import com.example.waygofrontend.data.repository.UserRepository
 import com.example.waygofrontend.ui.state.BookingUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,13 +19,14 @@ import kotlinx.coroutines.launch
 class BookingDetailViewModel(
     private val bookingRepository: BookingRepository,
     private val destinationRepository: DestinationRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val tripRepository: TripRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BookingUiState())
     val state: StateFlow<BookingUiState> = _state.asStateFlow()
 
-    fun loadHotelDetail(hotelId: String?, destinationId: String?) {
+    fun loadHotelDetail(hotelId: String?, destinationId: String?, tripId: String?) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
             try {
@@ -42,9 +44,17 @@ class BookingDetailViewModel(
                 val user = userRepository.getUserRemote(userId).data
                     ?: userRepository.getUserById(userId).first()
 
+                val resolvedTrip = if (!tripId.isNullOrBlank()) {
+                    tripRepository.getTripById(tripId).first()
+                        ?: tripRepository.getTripRemote(tripId).data
+                } else {
+                    tripRepository.getTripsByUser(userId).first().firstOrNull()
+                }
+
                 _state.value = _state.value.copy(
                     selectedHotel = hotel,
                     destination = dest,
+                    selectedTrip = resolvedTrip,
                     savedHotelIds = user?.savedHotelIds?.toSet() ?: emptySet(),
                     isLoading = false
                 )
@@ -70,15 +80,22 @@ class BookingDetailViewModel(
     fun createHotelBooking(
         tripId: String,
         hotel: Hotel,
+        nights: Int,
         totalPrice: Long,
+        bookingDetailLabel: String? = null,
         onDone: (Booking?) -> Unit
     ) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
+            val serviceLabel = if (!bookingDetailLabel.isNullOrBlank()) {
+                "Khách sạn: ${hotel.name} ($bookingDetailLabel)"
+            } else {
+                "Khách sạn: ${hotel.name} ($nights đêm)"
+            }
             val booking = Booking(
                 id = "booking_${System.currentTimeMillis()}",
                 tripId = tripId,
-                service = "Khách sạn: ${hotel.name} (3 đêm)",
+                service = serviceLabel,
                 price = WaygoData.formatPrice(totalPrice),
                 status = "Đã xác nhận"
             )

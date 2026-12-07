@@ -283,6 +283,36 @@ object WaygoData {
         return builder.append('đ').toString()
     }
 
+    fun parsePrice(price: String?): Long {
+        if (price.isNullOrBlank()) return 0L
+        val digits = price.filter { it.isDigit() }
+        if (digits.isEmpty() || digits.length > 15) return 0L
+        return digits.toLongOrNull() ?: 0L
+    }
+
+    fun nightsForTrip(days: Int?): Int = ((days ?: 3) - 1).coerceAtLeast(1)
+
+    fun checkInOutFromRange(range: String?): Pair<String, String> {
+        val clean = range?.trim().orEmpty()
+        if (clean.isEmpty()) return "Theo kế hoạch · 14:00" to "Ngày cuối · 12:00"
+        val sep = when {
+            clean.contains('–') -> '–'
+            clean.contains('-') -> '-'
+            else -> return "$clean · 14:00" to "Ngày cuối · 12:00"
+        }
+        val parts = clean.split(sep, limit = 2)
+        if (parts.size < 2) return "$clean · 14:00" to "Ngày cuối · 12:00"
+        val start = parts[0].trim()
+        val end = parts[1].trim()
+        val startFormatted = if (!start.contains("tháng", true) && !start.contains('/')) {
+            val monthIndex = end.indexOf("tháng", ignoreCase = true)
+            if (monthIndex >= 0) "$start ${end.substring(monthIndex).trim()}" else start
+        } else {
+            start
+        }
+        return "$startFormatted · 14:00" to "$end · 12:00"
+    }
+
     @DrawableRes
     fun destinationImageRes(id: String?): Int = when (id) {
         "danang", "phuquoc", "nhatrang" -> R.drawable.bg_photo_beach
@@ -330,5 +360,68 @@ object WaygoData {
             R.drawable.bg_photo_indigo
         )
         return images[index.coerceAtLeast(0) % images.size]
+    }
+
+    fun bookingImageUrl(serviceText: String?): String? {
+        val s = serviceText?.trim()?.lowercase().orEmpty()
+        if (s.isEmpty()) return null
+        return when {
+            s.contains("sala") -> "/images/hotel_01.jpg"
+            s.contains("naman") -> "/images/hotel_02.jpg"
+            s.contains("ocean suites") -> "/images/hotel_03.jpg"
+            s.contains("anantara") -> "/images/hotel_04.jpg"
+            s.contains("la siesta") -> "/images/hotel_05.jpg"
+            s.contains("silk sense") -> "/images/hotel_06.jpg"
+            s.contains("oakwood") -> "/images/hotel_07.jpg"
+            s.contains("vinpearl") -> "/images/hotel_08.jpg"
+            s.contains("citadines") -> "/images/hotel_09.jpg"
+            s.contains("ana mandara") -> "/images/hotel_10.jpg"
+            s.contains("merperle") -> "/images/hotel_11.jpg"
+            s.contains("jw marriott") -> "/images/hotel_12.jpg"
+            s.contains("seashells") -> "/images/hotel_13.jpg"
+            s.contains("coupole") -> "/images/hotel_14.jpg"
+            s.contains("topas") -> "/images/hotel_15.jpg"
+            s.contains("intercontinental") -> "/images/hotel_16.jpg"
+            s.contains("amiana") -> "/images/hotel_17.jpg"
+            s.contains("azerai") -> "/images/hotel_18.jpg"
+            s.contains("indochine palace") -> "/images/hotel_19.jpg"
+
+            (s.contains("vé máy bay") || s.contains("bay thẳng")) &&
+                (s.contains("phú quốc") || (s.contains("tp.hcm") && s.contains("đà nẵng"))) -> "/images/srv_flight_island.jpg"
+            (s.contains("vé máy bay") || s.contains("bay thẳng")) &&
+                (s.contains("đà lạt") || s.contains("huế")) -> "/images/srv_flight_highland.jpg"
+            s.contains("vé máy bay") || s.contains("bay thẳng") -> "/images/srv_flight_coast.jpg"
+
+            s.contains("ngũ hành sơn") || s.contains("sơn trà") -> "/images/srv_07.jpg"
+            s.contains("làm người hội an") -> "/images/srv_08.jpg"
+            s.contains("du thuyền") -> "/images/srv_09.jpg"
+            s.contains("food tour đà nẵng") -> "/images/srv_10.jpg"
+            s.contains("cao lầu") -> "/images/srv_11.jpg"
+            s.contains("hải sản bên vịnh") -> "/images/srv_12.jpg"
+            s.contains("ngư dân") || s.contains("mân thái") -> "/images/srv_13.jpg"
+            s.contains("làng rau") || s.contains("trà quế") -> "/images/srv_14.jpg"
+            s.contains("kayak") || s.contains("hang luồn") -> "/images/srv_15.jpg"
+            s.contains("săn mây") || s.contains("cầu đất") -> "/images/srv_17.jpg"
+            s.contains("lẩu gà lá é") || s.contains("bánh căn") -> "/images/srv_18.jpg"
+            s.contains("hòn thơm") || s.contains("cano 4 đảo") -> "/images/srv_20.jpg"
+            s.contains("sunset sanato") || s.contains("câu mực") -> "/images/srv_21.jpg"
+            s.contains("fansipan") -> "/images/srv_22.jpg"
+            s.contains("cá hồi") || s.contains("thắng cố") -> "/images/srv_23.jpg"
+            s.contains("tả van") || s.contains("lá thuốc") -> "/images/srv_24.jpg"
+            s.contains("hòn mun") || s.contains("san hô") -> "/images/srv_26.jpg"
+            s.contains("i-resort") || s.contains("tắm bùn") -> "/images/srv_27.jpg"
+            s.contains("thiên mụ") || s.contains("đại nội") -> "/images/srv_29.jpg"
+            s.contains("cung đình") || s.contains("ca huế") -> "/images/srv_30.jpg"
+
+            s.contains("đà nẵng") -> "/images/dest_danang.jpg"
+            s.contains("hội an") -> "/images/dest_hoian.jpg"
+            s.contains("hạ long") -> "/images/dest_halong.jpg"
+            s.contains("đà lạt") -> "/images/dest_dalat.jpg"
+            s.contains("phú quốc") -> "/images/dest_phuquoc.jpg"
+            s.contains("sapa") || s.contains("sa pa") -> "/images/dest_sapa.jpg"
+            s.contains("nha trang") -> "/images/dest_nhatrang.jpg"
+            s.contains("huế") -> "/images/dest_hue.jpg"
+            else -> null
+        }
     }
 }

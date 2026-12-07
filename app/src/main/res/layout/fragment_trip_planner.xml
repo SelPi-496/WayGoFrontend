@@ -121,7 +121,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:fontFamily="sans-serif-medium"
-                        android:text="12/08/2025"
+                        tools:text="07/12/2026"
                         android:textColor="@color/waygo_text_primary"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -151,7 +151,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:fontFamily="sans-serif-medium"
-                        android:text="15/08/2025"
+                        tools:text="10/12/2026"
                         android:textColor="@color/waygo_text_primary"
                         android:textSize="13sp" />
                 </LinearLayout>

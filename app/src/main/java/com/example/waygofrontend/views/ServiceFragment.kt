@@ -20,7 +20,10 @@ import com.example.waygofrontend.databinding.FragmentServiceBinding
 import com.example.waygofrontend.databinding.ItemServiceBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
+import com.example.waygofrontend.ui.viewmodel.ServiceUiState
 import com.example.waygofrontend.ui.viewmodel.ServiceViewModel
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
 class ServiceFragment : Fragment() {
@@ -29,7 +32,10 @@ class ServiceFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: ServiceViewModel by viewModels {
-        ViewModelFactory { ServiceViewModel(AppContainer.getRepository()) }
+        ViewModelFactory {
+            val repo = AppContainer.getRepository()
+            ServiceViewModel(repo, repo, repo, repo)
+        }
     }
 
     private var categoryLabel: String = ""
@@ -57,6 +63,11 @@ class ServiceFragment : Fragment() {
         binding.icon.setImageResource(category.iconRes)
         binding.icon.setColorFilter(ContextCompat.getColor(requireContext(), R.color.white))
 
+        binding.serviceTripBar.setOnClickListener { showTripPicker() }
+        binding.tvChangeServiceTrip.setOnClickListener { showTripPicker() }
+        binding.chipServiceThisTrip.setOnClickListener { viewModel.setFilterByTrip(true) }
+        binding.chipServiceAll.setOnClickListener { viewModel.setFilterByTrip(false) }
+
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -67,23 +78,65 @@ class ServiceFragment : Fragment() {
         })
 
         observeViewModel()
-        viewModel.loadServices(category.label)
+        val preferredTripId = (requireActivity() as? MainActivity)?.selectedTripId()
+        viewModel.initAndLoad(category.label, preferredTripId)
     }
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.state.collect { state ->
-                render(state.services, state.bookedServiceKeys)
-            }
+            viewModel.state.collect { state -> renderState(state) }
         }
     }
 
-    private fun render(items: List<ServiceItem>, bookedKeys: Set<String>) {
+    private fun renderState(state: ServiceUiState) {
+        val ctx = requireContext()
+        val trip = state.selectedTrip
+        if (trip != null) {
+            val destName = state.destinationsMap[trip.destinationId]?.name ?: trip.destinationId
+            binding.tvServiceTripText.text = "Gắn vào kế hoạch: $destName · ${trip.range}"
+            binding.tvChangeServiceTrip.text = if (state.trips.size > 1) "Đổi" else "Kế hoạch"
+            binding.chipServiceThisTrip.visibility = View.VISIBLE
+            binding.chipServiceThisTrip.text = "Tại $destName"
+        } else {
+            binding.tvServiceTripText.text = "Chưa có kế hoạch — chạm để tạo trước"
+            binding.tvChangeServiceTrip.text = "Tạo mới"
+            binding.chipServiceThisTrip.visibility = View.GONE
+        }
+
+        val byTrip = state.filterByTripDestination && trip != null
+        binding.chipServiceThisTrip.setBackgroundResource(
+            if (byTrip) R.drawable.bg_badge_blue else R.drawable.bg_badge_gray
+        )
+        binding.chipServiceThisTrip.setTextColor(
+            ContextCompat.getColor(ctx, if (byTrip) R.color.waygo_blue else R.color.waygo_text_secondary)
+        )
+        binding.chipServiceAll.setBackgroundResource(
+            if (!byTrip) R.drawable.bg_badge_blue else R.drawable.bg_badge_gray
+        )
+        binding.chipServiceAll.setTextColor(
+            ContextCompat.getColor(ctx, if (!byTrip) R.color.waygo_blue else R.color.waygo_text_secondary)
+        )
+
+        renderServices(state.services, state.bookedServiceKeys, state)
+    }
+
+    private fun renderServices(
+        items: List<ServiceItem>,
+        bookedKeys: Set<String>,
+        state: ServiceUiState
+    ) {
+        if (items.isEmpty() && !state.isLoading) {
+            binding.tvServiceEmpty.visibility = View.VISIBLE
+            binding.tvServiceEmpty.text = "Không có $categoryLabel cho điểm đến này. Chạm \"Tất cả điểm đến\" để xem thêm."
+        } else {
+            binding.tvServiceEmpty.visibility = View.GONE
+        }
+
         val container = binding.serviceList
         container.removeAllViews()
         items.forEachIndexed { index, service ->
             val item = ItemServiceBinding.inflate(layoutInflater, container, false)
-            item.photo.setBackgroundResource(WaygoData.serviceImageRes(service.category, index))
+            item.photo.loadWaygoPhoto(service.imageUrl, WaygoData.serviceImageRes(service.category, index))
             item.tvTitle.text = service.title
             item.tvNote.text = service.note
             item.tvPrice.text = service.price
@@ -98,17 +151,60 @@ class ServiceFragment : Fragment() {
             )
             item.btnChoose.setOnClickListener {
                 if (chosen) return@setOnClickListener
-                val tripId = (requireActivity() as? MainActivity)?.selectedTripId() ?: "trip_01"
-                viewModel.bookService(tripId, service) { ok ->
+                val trip = state.selectedTrip
+                if (trip == null) {
+                    promptCreateTripFirst()
+                    return@setOnClickListener
+                }
+                val destName = state.destinationsMap[trip.destinationId]?.name ?: trip.destinationId
+                viewModel.bookService(service) { ok ->
                     Toast.makeText(
                         requireContext(),
-                        if (ok) "Đã đặt ${service.title} vào chuyến đi" else "Không thể đặt dịch vụ",
+                        if (ok) "Đã đặt ${service.title} vào kế hoạch $destName" else "Không thể đặt dịch vụ",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             }
             container.addView(item.root)
         }
+    }
+
+    private fun showTripPicker() {
+        val state = viewModel.state.value
+        val trips = state.trips
+        if (trips.isEmpty()) {
+            promptCreateTripFirst()
+            return
+        }
+        val labels = trips.map { trip ->
+            val destName = state.destinationsMap[trip.destinationId]?.name ?: trip.destinationId
+            "$destName · ${trip.range} (${trip.days} ngày)"
+        }.toTypedArray()
+        val currentIdx = trips.indexOfFirst { it.id == state.selectedTrip?.id }.coerceAtLeast(0)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Chọn kế hoạch để gắn dịch vụ")
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                val chosen = trips[which]
+                (requireActivity() as? MainActivity)?.setSelectedTrip(chosen.destinationId, chosen.id)
+                viewModel.selectTrip(chosen)
+                dialog.dismiss()
+            }
+            .setNeutralButton("+ Tạo kế hoạch mới") { _, _ ->
+                findNavController().navigate(R.id.tripPlannerFragment)
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun promptCreateTripFirst() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Cần tạo kế hoạch trước")
+            .setMessage("Bạn chưa có chuyến đi nào để gắn dịch vụ. Hãy tạo một kế hoạch du lịch trước nhé.")
+            .setPositiveButton("Tạo kế hoạch ngay") { _, _ ->
+                findNavController().navigate(R.id.tripPlannerFragment)
+            }
+            .setNegativeButton("Để sau", null)
+            .show()
     }
 
     override fun onDestroyView() {

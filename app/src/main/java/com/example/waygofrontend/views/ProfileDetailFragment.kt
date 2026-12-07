@@ -2,7 +2,6 @@ package com.example.waygofrontend.views
 
 import android.app.AlertDialog
 import android.os.Bundle
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +15,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import com.example.waygofrontend.MainActivity
 import com.example.waygofrontend.R
 import com.example.waygofrontend.data.WaygoData
 import com.example.waygofrontend.data.model.Booking
@@ -24,6 +24,7 @@ import com.example.waygofrontend.databinding.FragmentProfileDetailBinding
 import com.example.waygofrontend.databinding.ItemSavedPlaceBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.ProfileDetailViewModel
 import kotlinx.coroutines.launch
 
@@ -35,7 +36,7 @@ class ProfileDetailFragment : Fragment() {
     private val viewModel: ProfileDetailViewModel by viewModels {
         ViewModelFactory {
             val repo = AppContainer.getRepository()
-            ProfileDetailViewModel(repo, repo)
+            ProfileDetailViewModel(repo, repo, repo, repo)
         }
     }
 
@@ -72,7 +73,7 @@ class ProfileDetailFragment : Fragment() {
             viewModel.state.collect { state ->
                 when (title) {
                     getString(R.string.saved_places) -> renderSavedDestinations(state.savedDestinations)
-                    ProfileFragment.PAGE_MY_BOOKINGS -> renderBookings(state.bookings)
+                    ProfileFragment.PAGE_MY_BOOKINGS -> renderBookings(state.bookings, state.tripLabelsById)
                     getString(R.string.account_settings) -> {
                         if (!settingsPopulated) {
                             state.user?.let { user ->
@@ -111,7 +112,7 @@ class ProfileDetailFragment : Fragment() {
         }
         destinations.forEach { destination ->
             val item = ItemSavedPlaceBinding.inflate(layoutInflater, container, false)
-            item.photo.setBackgroundResource(WaygoData.destinationImageRes(destination.id))
+            item.photo.loadWaygoPhoto(destination.imageUrl, WaygoData.destinationImageRes(destination.id))
             item.tvName.text = destination.name
             item.tvPlace.text = destination.place
             item.root.setOnClickListener {
@@ -133,7 +134,7 @@ class ProfileDetailFragment : Fragment() {
         }
     }
 
-    private fun renderBookings(bookings: List<Booking>) {
+    private fun renderBookings(bookings: List<Booking>, tripLabelsById: Map<String, String>) {
         val container = binding.savedContainer
         container.removeAllViews()
         if (bookings.isEmpty()) {
@@ -146,11 +147,17 @@ class ProfileDetailFragment : Fragment() {
         }
         bookings.forEachIndexed { index, booking ->
             val item = ItemSavedPlaceBinding.inflate(layoutInflater, container, false)
-            item.photo.setBackgroundResource(WaygoData.serviceImageRes(booking.service, index))
+            item.photo.loadWaygoPhoto(WaygoData.bookingImageUrl(booking.service), WaygoData.serviceImageRes(booking.service, index))
             item.tvName.text = booking.service
-            item.tvPlace.text = "${booking.price} · Mã: ${booking.id.uppercase()}"
+            val tripLabel = tripLabelsById[booking.tripId]
+            item.tvPlace.text = if (!tripLabel.isNullOrBlank()) {
+                "$tripLabel · ${booking.price}"
+            } else {
+                "${booking.price} · Mã: ${booking.id.uppercase()}"
+            }
             item.tvBadge.text = booking.status
-            val isPaid = booking.status.contains("thanh toán", ignoreCase = true)
+            val isPaid = booking.status.contains("thanh toán", ignoreCase = true) ||
+                booking.status.contains("hoàn thành", ignoreCase = true)
             item.tvBadge.setTextColor(
                 ContextCompat.getColor(
                     requireContext(),
@@ -208,13 +215,13 @@ class ProfileDetailFragment : Fragment() {
         binding.btnResetSeed.setOnClickListener {
             AlertDialog.Builder(requireContext())
                 .setTitle("Khôi phục dữ liệu mẫu")
-                .setMessage("Xóa các thay đổi tạm thời trên Firestore và khôi phục lại 66 bản ghi mẫu chuẩn phục vụ demo?")
+                .setMessage("Xóa các thay đổi tạm thời trên Firestore và khôi phục lại 92 bản ghi mẫu chuẩn phục vụ demo?")
                 .setPositiveButton("Khôi phục") { _, _ ->
                     binding.btnResetSeed.isEnabled = false
                     binding.btnResetSeed.text = "Đang khôi phục..."
                     viewModel.resetDemoData { ok, msg ->
                         _binding?.btnResetSeed?.isEnabled = true
-                        _binding?.btnResetSeed?.text = "Khôi phục 66 bản ghi mẫu (Reset Demo)"
+                        _binding?.btnResetSeed?.text = "Khôi phục 92 bản ghi mẫu (Reset Demo)"
                         settingsPopulated = false
                         Toast.makeText(
                             requireContext(),
@@ -247,7 +254,7 @@ class ProfileDetailFragment : Fragment() {
             if (isLogout) {
                 viewModel.logout()
                 Toast.makeText(requireContext(), "Đã đăng xuất tài khoản", Toast.LENGTH_SHORT).show()
-                showAuthDialog()
+                (requireActivity() as MainActivity).onLoggedOut()
             } else {
                 showGeminiChatDialog()
             }
@@ -312,64 +319,6 @@ class ProfileDetailFragment : Fragment() {
             }
         }
         dialog.show()
-    }
-
-    private fun showAuthDialog() {
-        val container = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 12)
-        }
-        val etEmail = EditText(requireContext()).apply {
-            hint = "Email (VD: khiem.nguyen@waygo.vn)"
-            inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-        }
-        val etPassword = EditText(requireContext()).apply {
-            hint = "Mật khẩu"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val etName = EditText(requireContext()).apply {
-            hint = "Họ và tên (khi đăng ký mới)"
-        }
-        container.addView(etEmail)
-        container.addView(etPassword)
-        container.addView(etName)
-
-        AlertDialog.Builder(requireContext())
-            .setTitle("Đăng nhập / Đăng ký Waygo")
-            .setView(container)
-            .setPositiveButton("Đăng nhập") { _, _ ->
-                val email = etEmail.text?.toString()?.trim().orEmpty()
-                val password = etPassword.text?.toString().orEmpty()
-                if (email.isNotEmpty()) {
-                    viewModel.login(email, password) { ok, msg ->
-                        Toast.makeText(
-                            requireContext(),
-                            msg ?: if (ok) "Đăng nhập thành công" else "Đăng nhập thất bại",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        if (ok) findNavController().navigateUp()
-                    }
-                }
-            }
-            .setNeutralButton("Đăng ký") { _, _ ->
-                val email = etEmail.text?.toString()?.trim().orEmpty()
-                val password = etPassword.text?.toString().orEmpty()
-                val name = etName.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                if (email.isNotEmpty()) {
-                    viewModel.register(email, password, name) { ok, msg ->
-                        Toast.makeText(
-                            requireContext(),
-                            msg ?: if (ok) "Đăng ký thành công" else "Đăng ký thất bại",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        if (ok) findNavController().navigateUp()
-                    }
-                }
-            }
-            .setNegativeButton("Đóng") { _, _ ->
-                findNavController().navigateUp()
-            }
-            .show()
     }
 
     override fun onDestroyView() {

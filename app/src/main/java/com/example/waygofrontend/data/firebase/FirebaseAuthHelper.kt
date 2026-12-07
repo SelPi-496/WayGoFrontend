@@ -29,6 +29,9 @@ class FirebaseAuthHelper {
         auth.signOut()
     }
 
+    fun sendPasswordResetEmail(email: String): com.google.android.gms.tasks.Task<Void> =
+        auth.sendPasswordResetEmail(email)
+
     val currentUser: FirebaseUser?
         get() = auth.currentUser
 

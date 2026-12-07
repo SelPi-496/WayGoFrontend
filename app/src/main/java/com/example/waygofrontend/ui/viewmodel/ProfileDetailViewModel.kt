@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.waygofrontend.data.model.Booking
 import com.example.waygofrontend.data.model.User
 import com.example.waygofrontend.data.repository.BookingRepository
+import com.example.waygofrontend.data.repository.DestinationRepository
+import com.example.waygofrontend.data.repository.TripRepository
 import com.example.waygofrontend.data.repository.UserRepository
 import com.example.waygofrontend.ui.state.ProfileUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +17,9 @@ import kotlinx.coroutines.launch
 
 class ProfileDetailViewModel(
     private val userRepository: UserRepository,
-    private val bookingRepository: BookingRepository
+    private val bookingRepository: BookingRepository,
+    private val tripRepository: TripRepository,
+    private val destinationRepository: DestinationRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
@@ -51,15 +55,38 @@ class ProfileDetailViewModel(
     fun loadBookings() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null)
+            val userId = userRepository.currentUserId()
+            val destLocal = destinationRepository.getDestinations().first()
+            val destRemote = destinationRepository.refreshDestinations().data
+            val destMap = (destRemote ?: destLocal).associateBy { it.id }
+
+            val tripsRes = tripRepository.refreshTrips(userId)
+            val trips = if (tripsRes.success && tripsRes.data != null) {
+                tripsRes.data
+            } else {
+                tripRepository.getTripsByUser(userId).first()
+            }
+            val tripIds = trips.map { it.id }.toSet()
+            val tripLabels = trips.associate { trip ->
+                val destName = destMap[trip.destinationId]?.name ?: trip.destinationId
+                trip.id to "$destName (${trip.range})"
+            }
+
             val res = bookingRepository.refreshBookings(null)
             if (res.success && res.data != null) {
+                val filtered = res.data.filter { !it.isDeleted && it.tripId in tripIds }
                 _state.value = _state.value.copy(
-                    bookings = res.data,
-                    bookingsCount = res.data.size,
+                    bookings = filtered,
+                    bookingsCount = filtered.size,
+                    tripLabelsById = tripLabels,
                     isLoading = false
                 )
             } else {
-                _state.value = _state.value.copy(isLoading = false, error = res.message)
+                _state.value = _state.value.copy(
+                    tripLabelsById = tripLabels,
+                    isLoading = false,
+                    error = res.message
+                )
             }
         }
     }
@@ -139,7 +166,7 @@ class ProfileDetailViewModel(
             val res = userRepository.resetSampleData()
             if (res.success) {
                 loadAccountSettings()
-                onDone(true, "Đã khôi phục toàn bộ 66 bản ghi mẫu trên Firestore & Room")
+                onDone(true, "Đã khôi phục toàn bộ 92 bản ghi mẫu trên Firestore & Room")
             } else {
                 onDone(false, res.message ?: "Không thể reset dữ liệu mẫu")
             }

@@ -1,9 +1,10 @@
 package com.example.waygofrontend.data.local.dao
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Delete
+import androidx.room.Transaction
 import androidx.room.Update
 import com.example.waygofrontend.data.model.Destination
 import kotlinx.coroutines.flow.Flow
@@ -28,4 +29,12 @@ interface DestinationDao {
 
     @Query("DELETE FROM destinations")
     suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(destinations: List<Destination>) {
+        deleteAll()
+        if (destinations.isNotEmpty()) {
+            insertAll(destinations)
+        }
+    }
 }

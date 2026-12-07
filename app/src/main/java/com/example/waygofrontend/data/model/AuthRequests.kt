@@ -10,3 +10,8 @@ data class RegisterRequest(
     val password: String = "",
     val displayName: String? = null
 )
+
+data class AuthResponse(
+    val user: User,
+    val adminToken: String? = null
+)

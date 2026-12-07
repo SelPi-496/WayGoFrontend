@@ -98,13 +98,18 @@ class DestinationDetailViewModel(
         }
     }
 
-    fun addToItinerary(destination: Destination, onCreated: (Trip?) -> Unit) {
+    fun addToItinerary(
+        destination: Destination,
+        range: String,
+        days: Int,
+        onCreated: (Trip?) -> Unit
+    ) {
         viewModelScope.launch {
             val trip = Trip(
                 id = "trip_${System.currentTimeMillis()}",
                 destinationId = destination.id,
-                range = "13–15 tháng 8",
-                days = 3,
+                range = range,
+                days = days,
                 status = "Đang lên kế hoạch",
                 userId = userRepository.currentUserId()
             )

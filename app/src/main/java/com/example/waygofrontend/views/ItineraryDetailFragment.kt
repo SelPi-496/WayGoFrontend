@@ -19,10 +19,14 @@ import com.example.waygofrontend.MainActivity
 import com.example.waygofrontend.R
 import com.example.waygofrontend.data.WaygoData
 import com.example.waygofrontend.data.model.Activity
+import com.example.waygofrontend.data.model.Booking
 import com.example.waygofrontend.databinding.FragmentItineraryDetailBinding
 import com.example.waygofrontend.databinding.ItemActivityBinding
+import com.example.waygofrontend.databinding.ItemSavedPlaceBinding
 import com.example.waygofrontend.di.AppContainer
 import com.example.waygofrontend.di.ViewModelFactory
+import com.example.waygofrontend.ui.DateTimePickerHelper
+import com.example.waygofrontend.ui.loadWaygoPhoto
 import com.example.waygofrontend.ui.viewmodel.ItineraryViewModel
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -36,7 +40,7 @@ class ItineraryDetailFragment : Fragment() {
     private val viewModel: ItineraryViewModel by viewModels {
         ViewModelFactory {
             val repo = AppContainer.getRepository()
-            ItineraryViewModel(repo, repo)
+            ItineraryViewModel(repo, repo, repo)
         }
     }
 
@@ -59,6 +63,7 @@ class ItineraryDetailFragment : Fragment() {
         val tripId = arguments?.getString(ARG_TRIP_ID) ?: mainActivity.selectedTripId()
 
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
+        binding.tvRange.setOnClickListener { pickTripDates() }
         binding.fabAddActivity.setOnClickListener { openAddActivity() }
         binding.fabAddActivity.setOnLongClickListener {
             triggerAiActivities(viewModel.state.value.selectedDay)
@@ -67,6 +72,12 @@ class ItineraryDetailFragment : Fragment() {
         binding.btnEmptyAdd.text = "✨ Nhờ Gemini AI tạo lịch trình ngày này"
         binding.btnEmptyAdd.setOnClickListener {
             triggerAiActivities(viewModel.state.value.selectedDay)
+        }
+        binding.btnBookForTrip.setOnClickListener {
+            val trip = viewModel.state.value.trip
+            val resolvedDestId = viewModel.state.value.destination?.id ?: trip?.destinationId ?: destId ?: "danang"
+            val resolvedTripId = trip?.id ?: tripId ?: "trip_01"
+            mainActivity.openBookingForTrip(resolvedDestId, resolvedTripId)
         }
 
         parentFragmentManager.setFragmentResultListener(
@@ -96,13 +107,18 @@ class ItineraryDetailFragment : Fragment() {
         viewModel.loadItinerary(tripId, destId)
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshBookings()
+    }
+
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
                 val trip = state.trip
                 val dest = state.destination
                 if (trip != null) {
-                    binding.tvRange.text = trip.range.uppercase()
+                    binding.tvRange.text = "${trip.range.uppercase()} · ĐỔI NGÀY"
                     val destName = dest?.name ?: trip.destinationId
                     binding.tvTitle.text = getString(R.string.itinerary_title, destName)
                     if (builtDayCount != trip.days) {
@@ -111,9 +127,70 @@ class ItineraryDetailFragment : Fragment() {
                         updateSelectedChip(state.selectedDay)
                     }
                 }
+                renderTripBookings(state.bookings)
                 renderDay(state.selectedDay, state.activities)
             }
         }
+    }
+
+    private fun renderTripBookings(bookings: List<Booking>) {
+        val total = bookings.sumOf { WaygoData.parsePrice(it.price) }
+        binding.tvTripBookingsTotal.text = "Tổng: ${WaygoData.formatPrice(total)}"
+        if (bookings.isEmpty()) {
+            binding.tvTripBookingsEmpty.visibility = View.VISIBLE
+            binding.tripBookingsList.visibility = View.GONE
+            binding.tripBookingsList.removeAllViews()
+            return
+        }
+        binding.tvTripBookingsEmpty.visibility = View.GONE
+        binding.tripBookingsList.visibility = View.VISIBLE
+        val container = binding.tripBookingsList
+        container.removeAllViews()
+        bookings.forEachIndexed { index, booking ->
+            val card = ItemSavedPlaceBinding.inflate(layoutInflater, container, false)
+            card.photo.loadWaygoPhoto(WaygoData.bookingImageUrl(booking.service), WaygoData.serviceImageRes(booking.service, index))
+            card.tvName.text = booking.service
+            card.tvPlace.text = "${booking.price} · Chạm để Thanh toán / Hủy"
+            card.tvBadge.text = booking.status
+            val isPaid = booking.status.contains("thanh toán", ignoreCase = true) ||
+                booking.status.contains("hoàn thành", ignoreCase = true)
+            card.tvBadge.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    if (isPaid) R.color.waygo_success else R.color.waygo_coral
+                )
+            )
+            card.root.setOnClickListener { showBookingActionDialog(booking) }
+            container.addView(card.root)
+        }
+    }
+
+    private fun showBookingActionDialog(booking: Booking) {
+        val builder = AlertDialog.Builder(requireContext())
+            .setTitle(booking.service)
+            .setMessage("Giá: ${booking.price}\nTrạng thái hiện tại: ${booking.status}\nMã đặt chỗ: ${booking.id}")
+            .setNegativeButton("Hủy đặt chỗ") { _, _ ->
+                viewModel.cancelBooking(booking.id) { ok ->
+                    Toast.makeText(
+                        requireContext(),
+                        if (ok) "Đã hủy đơn đặt chỗ" else "Không thể hủy đơn",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNeutralButton("Đóng", null)
+        if (!booking.status.equals("Đã thanh toán", ignoreCase = true)) {
+            builder.setPositiveButton("Xác nhận thanh toán") { _, _ ->
+                viewModel.confirmPayment(booking) { ok ->
+                    Toast.makeText(
+                        requireContext(),
+                        if (ok) "Đã cập nhật trạng thái: Đã thanh toán" else "Không thể cập nhật thanh toán",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        builder.show()
     }
 
     private fun buildDayChips(totalDays: Int, selectedDay: Int) {
@@ -212,8 +289,15 @@ class ItineraryDetailFragment : Fragment() {
             setText(activity.title)
         }
         val etTime = EditText(requireContext()).apply {
-            hint = "Thời gian"
+            hint = "Chạm để chọn giờ (HH:mm)"
+            isFocusable = false
+            isClickable = true
             setText(activity.time)
+            setOnClickListener {
+                DateTimePickerHelper.showTimePicker(requireContext(), text?.toString()) { picked ->
+                    setText(picked)
+                }
+            }
         }
         val etPlace = EditText(requireContext()).apply {
             hint = "Địa điểm"
@@ -264,6 +348,24 @@ class ItineraryDetailFragment : Fragment() {
                 if (ok) "Gemini AI đã tạo lịch trình Ngày $targetDay" else "Không thể tạo lịch trình tự động",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+
+    private fun pickTripDates() {
+        val trip = viewModel.state.value.trip ?: return
+        DateTimePickerHelper.showDateRangePicker(
+            fragmentManager = parentFragmentManager,
+            title = "Đổi ngày chuyến đi",
+            allowPastDates = true,
+            tag = "itinerary_edit_dates"
+        ) { _, _, range, days ->
+            viewModel.updateTripDates(range, days) { ok ->
+                Toast.makeText(
+                    requireContext(),
+                    if (ok) "Đã cập nhật ngày: $range ($days ngày)" else "Không thể cập nhật ngày chuyến đi",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

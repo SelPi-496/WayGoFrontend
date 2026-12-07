@@ -40,11 +40,13 @@ class ProfileViewModel(
 
                 val remoteUser = userRepository.getUserRemote(userId).data ?: localUser
                 val tripsRes = tripRepository.refreshTrips(userId)
-                val tripsCount = if (tripsRes.success && tripsRes.data != null) {
-                    tripsRes.data.size
+                val trips = if (tripsRes.success && tripsRes.data != null) {
+                    tripsRes.data
                 } else {
-                    tripRepository.getTripsByUser(userId).first().size
+                    tripRepository.getTripsByUser(userId).first()
                 }
+                val tripsCount = trips.size
+                val tripIds = trips.map { it.id }.toSet()
 
                 val reviewsRes = destinationRepository.getReviews(null, userId)
                 val reviewsCount = if (reviewsRes.success && reviewsRes.data != null) {
@@ -55,7 +57,7 @@ class ProfileViewModel(
 
                 val bookingsRes = bookingRepository.refreshBookings(null)
                 val bookingsCount = if (bookingsRes.success && bookingsRes.data != null) {
-                    bookingsRes.data.size
+                    bookingsRes.data.count { !it.isDeleted && it.tripId in tripIds }
                 } else {
                     _state.value.bookingsCount
                 }
